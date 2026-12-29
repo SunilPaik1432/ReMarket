@@ -1,0 +1,110 @@
+# ReMarket
+
+A local second-hand marketplace for the Everything About AI assignment. Browse without an account. Sign in to sell, make an offer, save favourites, report an item or start a live conversation. Currency is whole Indian rupees throughout.
+
+[Desktop screenshot](docs/home1320.png) · [Mobile screenshot](docs/home375.png)
+
+## Run the demo
+
+Install Docker with Compose v2 and Linux containers. From the repository root run
+
+```sh
+docker compose up --build
+```
+
+Wait for the web service to be ready. Visit [ReMarket](http://localhost:3030), [API docs](http://localhost:8030/docs) or [health](http://localhost:8030/health). Use **localhost** consistently for the cookie and browser origin. No environment file is required for the local demo. PostgreSQL has no published port. Both public services bind to loopback. The first build needs internet for dependencies. Photos are bundled. Named volumes keep data and uploads across `docker compose down` and restarts.
+
+### Demo only
+
+All five local accounts use **DemoMarket!42**. Never use this password outside a demo.
+
+| Email | Try this |
+| --- | --- |
+| seller@remarket.example.com | Profile → Seller dashboard → compare the two camera offers |
+| seller2@remarket.example.com | My listings → reserved sofa → mark sold |
+| buyer@remarket.example.com | Inbox → camera pickup discussion, saved headphones |
+| buyer2@remarket.example.com | Outgoing offers, a rejected bike bid and a pending camera bid |
+| admin@remarket.example.com | Profile → Moderate reports → inspect and hide a reported listing |
+
+Use separate browser profiles for simultaneous sessions. Visit Sell to publish up to four photos. Choose a price, city, condition and category. Use search and Filters together. Sellers can edit available items, review incoming offers, reject a bid or reserve by accepting. Open a listing as its owner to mark it sold. Sign out from Profile.
+
+The API runs Alembic before startup. In demo mode, `python seed.py` initializes an empty user table under an advisory lock with 24 items and example activity. Re-running leaves existing data alone. For a fresh demo use another Compose project name and free ports. Always use separate storage for non-demo installations.
+
+## Configuration
+
+Copy .env.example to .env for Compose overrides. Rebuild web after changing its API URL.
+
+| Setting | Meaning |
+| --- | --- |
+| APP_ENV | Compose defaults to demo. Standalone defaults to production. Only demo permits seed and non-Secure cookies. |
+| DB_PASSWORD | Local Compose password for market. Use a long random URL-safe value before initializing a private database. |
+| WEB_PORT, API_PORT | Host ports 3030 and 8030. Compose derives default browser origin and API URL from them. |
+| WEB_ORIGIN | Exact permitted UI origin with scheme and port, no trailing slash. HTTPS required outside demo. |
+| NEXT_PUBLIC_API | Public browser API origin, compiled into Next.js. Use the same site as the UI. |
+| DATABASE_URL | SQLAlchemy postgresql+psycopg connection string. Composed automatically inside Docker. |
+| UPLOAD_DIR | Writable photo directory. Compose uses /uploads, standalone defaults to uploads relative to api. |
+| E2E_URL | Optional Playwright UI address, defaults to http://localhost:3030. |
+
+### Development
+
+For hot reload with the same backend, run `docker compose up --build -d db api`, then in web use Node 24, `npm ci` and `npm run dev -- -p 3030`. Stop the Compose web service first if already running. For standalone API development use Python 3.12 on Linux, an empty PostgreSQL 16 database and a virtual environment. Export DATABASE_URL, WEB_ORIGIN and APP_ENV in the shell as illustrated in .env.example. From api run
+
+```sh
+python -m pip install -r requirements.lock
+alembic upgrade head
+python seed.py
+uvicorn main:app --reload --port 8030
+```
+
+Skip the seed outside a demo. The locked environment includes test tools. The browser uses typed requests with cookies and an X-ReMarket header set to 1 on writes. Include this header when using a REST client. Swagger is useful for inspecting schemas.
+
+## Architecture and policy
+
+Next.js App Router renders a hash-navigated React client with Tailwind and custom CSS. The client shares session state, components and a typed fetch helper. The server is one FastAPI process using SQLAlchemy Core transactions, Pydantic and a versioned Alembic schema. See api/migrations/versions/initial.py for keys, checks and indexes. Dates are PostgreSQL timestamptz with UTC defaults in the container.
+
+| Area | API and storage |
+| --- | --- |
+| Accounts | POST /register, /login, /logout and GET /me. Users have many expiring sessions. |
+| Catalog | GET /categories, GET or POST /listings, GET or PUT /listings/{id}, GET /images/{name}. Each listing has a seller, category and ordered image rows. Search title and description, match city ignoring case, filter inclusive prices and paginate by 12 newest IDs. PUT can replace the gallery. |
+| Negotiation | POST /listings/{id}/offers, GET /offers, POST /offers/{id}/accept or /reject, POST /listings/{id}/sold. A buyer may have one pending bid per item. Rejection allows a new bid. |
+| Communication | POST /listings/{id}/chat creates or retrieves one conversation per buyer and listing. GET /chats lists participants’ threads. GET or POST /chats/{id} reads history or persists a message. WS /live/{id}?after=0 streams committed rows. |
+| Saved items | GET /favourites, PUT or DELETE /favourites/{id}. Unique user and listing pairs. |
+| Moderation | POST /listings/{id}/report once per user, GET /reports and POST /listings/{id}/hide for admins. Hiding requires a report, closes pending bids and disables chat writes. Existing parties retain private history. Hidden listings and photos disappear from public reads. |
+
+### Concurrent offers
+
+All offer writes, hiding and sales take SELECT FOR UPDATE on the parent listing. Decisions first resolve the immutable parent ID and re-read offer state under the lock. PostgreSQL READ COMMITTED makes a waiter see the previous transaction’s committed status. Acceptance changes PENDING to ACCEPTED, reserves the item and changes other pending bids to CLOSED before commit. A partial unique index on accepted offers provides a second guarantee. Direct sale moves AVAILABLE to SOLD and closes pending offers. RESERVED can only progress to SOLD, preserving the winner. Repeated decisions and sales return conflict. Hidden is independent of sale status. Failures roll back the whole transaction.
+
+### Privacy and security
+
+Only the buyer and seller can read their offers or thread. The server derives the seller through the listing. Admin status grants no private access. The WebSocket verifies origin, session and membership before acceptance and on each database poll. Writes lock the conversation so message IDs within it follow commit order. Clients resume after the highest received ID, discard duplicates and rebuild history on reload. Polling every 600 ms per open socket avoids a separate broker but increases database load.
+
+Argon2id protects passwords. Random 12-hour session cookies are HttpOnly and SameSite=Lax. Only token digests are stored. Exact-origin CORS plus a required custom header protects writes. The API applies per-IP in-memory limits, rejects unbounded writes and caps request bodies at 16 MB. Images are decoded as JPEG, PNG or WebP, limited to 5 MB and 16 megapixels each, then rewritten as JPEG under random names. Uploaded names never become file paths. Text is rendered through React.
+
+### Limits and future work
+
+Local demo configuration is unsuitable for the public internet. Before deployment use a new database, restricted database role, HTTPS, trusted proxy configuration and managed credentials. Add durable rate limiting, backups, expired-session and orphan-image cleanup, moderation appeals, email verification and password recovery. Search uses substring matching, profile is read-only and payments and shipping are outside this assignment. No hosted service or independent security audit is claimed.
+
+## Verification
+
+Run against an isolated demo. Browser tests create listings and change state. The backend suite creates and drops only a random test schema and uses temporary photos.
+
+```sh
+docker compose up -d --build --wait
+docker compose exec -T -e RUFF_CACHE_DIR=/tmp/ruff -e COVERAGE_FILE=/tmp/coverage api sh -ec 'ruff check . && ruff format --check . && pip check && python -m pytest -q --cov --cov-report=term-missing'
+cd web
+npm ci
+npm run lint
+npm run check
+npm run build
+npx playwright install chromium --only-shell
+npm test
+```
+
+Local verification on 30 December 2026 passed 66 backend tests with 97% statement coverage (408/421, excluding migrations and tests). Ruff, pip check, ESLint, TypeScript and the production build passed. Chromium passed 6/6 Playwright journeys including live delivery and the 375 px mobile layout. A fresh Compose project reached healthy status on all three services. See [TASK_TRACKER.md](TASK_TRACKER.md) for details. CI builds the production web image and runs both suites on GitHub Actions. The workflow is provided for future pushes.
+
+## Credits
+
+OpenAI Codex assisted with architecture, implementation, test design, troubleshooting and documentation. Demo photography comes from [Unsplash](https://unsplash.com/license). photos.txt lists source IDs in filename order, served originally at https://images.unsplash.com/photo-{id}. The illustration is original SVG. Interface icons are from Lucide.
+
+See VIDEO_SCRIPT.md, SUBMISSION_RESPONSE.md and SUBMISSION_CHECKLIST.md for reviewer preparation.
