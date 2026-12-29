@@ -1,0 +1,46 @@
+﻿services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: market
+      POSTGRES_USER: market
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-local_demo_only}
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U market -d market"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  api:
+    build: ./api
+    environment:
+      DATABASE_URL: postgresql+psycopg://market:${DB_PASSWORD:-local_demo_only}@db/market
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:${WEB_PORT:-3030}}
+      APP_ENV: ${APP_ENV:-demo}
+      UPLOAD_DIR: /uploads
+    ports: ["127.0.0.1:${API_PORT:-8030}:8000"]
+    depends_on:
+      db: {condition: service_healthy}
+    volumes: ["images:/uploads"]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+  web:
+    build:
+      context: ./web
+      args:
+        NEXT_PUBLIC_API: ${NEXT_PUBLIC_API:-http://localhost:${API_PORT:-8030}}
+    depends_on:
+      api: {condition: service_healthy}
+    ports: ["127.0.0.1:${WEB_PORT:-3030}:3000"]
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3000').then(r=>process.exit(r.ok?0:1))"]
+      interval: 6s
+      timeout: 4s
+      retries: 20
+volumes:
+  images:
+  data:
