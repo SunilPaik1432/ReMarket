@@ -70,7 +70,7 @@ export async function api<T = boolean>(
     );
   return r.json();
 }
-export function useData<T>(path: string): {data?: T;error?: string} {
+export function useData<T>(path: string): { data?: T; error?: string } {
   const [result, set] = useState<{ path: string; data?: T; error?: string }>();
   useEffect(() => {
     let active = true;
@@ -83,4 +83,3 @@ export function useData<T>(path: string): {data?: T;error?: string} {
   }, [path]);
   return result?.path === path ? result : {};
 }
-

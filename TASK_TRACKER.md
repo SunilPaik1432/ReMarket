@@ -1,4 +1,7 @@
-- [x] Empty Git root confirmed. Ports 3030 and 8030 free. Keep PostgreSQL internal.
-- [ ] API and migrations
-- [ ] UI and demo
-- [ ] Integration and release review
+﻿- [x] Verified empty Git root and free 3030/8030 ports
+- [x] Added schema, accounts, listings, offers, private messaging and moderation
+- [x] Added 24 local photos, demo seed and responsive client
+- [x] Wrote transaction tests, browser journeys and CI workflow
+- [ ] Confirm clean Compose startup, coverage, builds and browser results
+- [ ] Review release evidence and tracked files
+- [ ] Applicant publication, narrated video and submission

@@ -1,0 +1,32 @@
+﻿name: Verify ReMarket
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build production services and initialize PostgreSQL
+        run: docker compose up --build -d --wait --wait-timeout 240
+      - name: Run API quality checks and PostgreSQL tests
+        run: |
+          docker compose exec -T -e RUFF_CACHE_DIR=/tmp/ruff -e COVERAGE_FILE=/tmp/coverage api sh -ec 'ruff check . && ruff format --check . && pip check && python -m pytest -q --cov --cov-report=term-missing'
+      - name: Validate browser client and journeys
+        working-directory: web
+        run: |
+          npm ci
+          npm run lint
+          npm run check
+          npx playwright install --with-deps chromium --only-shell
+          npm test
+      - if: failure()
+        run: docker compose logs --tail 60
+      - if: always()
+        run: docker compose down
