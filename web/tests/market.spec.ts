@@ -1,4 +1,4 @@
-﻿import { test, expect, Page } from "@playwright/test";
+import { test, expect, Page } from "@playwright/test";
 import path from "node:path";
 
 async function login(page: Page, name: string) {
@@ -7,6 +7,7 @@ async function login(page: Page, name: string) {
   await page.getByLabel("Password").fill("DemoMarket!42");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("link", { name: "Profile" })).toBeVisible();
+  await expect(page.getByText("Fresh finds", { exact: true })).toBeVisible();
 }
 const title = "Travel camera " + Date.now();
 async function publish(page: Page, name: string) {
@@ -70,6 +71,13 @@ test("offer acceptance reserves and prevents bidding", async ({
   await buyer.getByLabel("Offer amount").fill("8000");
   await buyer.getByText("Make offer").click();
   await expect(buyer.getByText(title + " offer")).toBeVisible();
+  await expect(buyer.getByRole("heading", { name: "My offers" })).toBeVisible();
+  await expect(
+    buyer
+      .locator("section")
+      .filter({ hasText: title + " offer" })
+      .getByText("PENDING", { exact: true }),
+  ).toBeVisible();
   await page.getByText("Review offers").click();
   page.on("dialog", (d) => d.accept());
   await page
