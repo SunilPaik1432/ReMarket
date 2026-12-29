@@ -4,11 +4,15 @@ A local second-hand marketplace for the Everything About AI assignment. Browse w
 
 [Desktop screenshot](docs/home1320.png) · [Mobile screenshot](docs/home375.png)
 
+[Public repository](https://github.com/SunilPaik1432/ReMarket) · [Verified workflow run](https://github.com/SunilPaik1432/ReMarket/actions/runs/52639350326)
+
 ## Run the demo
 
-Install Docker with Compose v2 and Linux containers. From the repository root run
+Install Docker with Compose v2 and Linux containers. Clone the repository and start the services.
 
 ```sh
+git clone https://github.com/SunilPaik1432/ReMarket.git
+cd ReMarket
 docker compose up --build
 ```
 
@@ -79,11 +83,11 @@ All offer writes, hiding and sales take SELECT FOR UPDATE on the parent listing.
 
 Only the buyer and seller can read their offers or thread. The server derives the seller through the listing. Admin status grants no private access. The WebSocket verifies origin, session and membership before acceptance and on each database poll. Writes lock the conversation so message IDs within it follow commit order. Clients resume after the highest received ID, discard duplicates and rebuild history on reload. Polling every 600 ms per open socket avoids a separate broker but increases database load.
 
-Argon2id protects passwords. Random 12-hour session cookies are HttpOnly and SameSite=Lax. Only token digests are stored. Exact-origin CORS plus a required custom header protects writes. The API applies per-IP in-memory limits, rejects unbounded writes and caps request bodies at 16 MB. Images are decoded as JPEG, PNG or WebP, limited to 5 MB and 16 megapixels each, then rewritten as JPEG under random names. Uploaded names never become file paths. Text is rendered through React.
+Argon2id protects passwords. Failed logins for unknown accounts also perform a password verification to reduce timing differences. Random 12-hour session cookies are HttpOnly and SameSite=Lax. Only token digests are stored. Exact-origin CORS plus a required custom header protects writes. The API applies per-IP in-memory limits, rejects unbounded writes and caps request bodies at 16 MB. Images are decoded as JPEG, PNG or WebP, limited to 5 MB and 16 megapixels each, then rewritten as JPEG under random names. Uploaded names never become file paths. Text is rendered through React.
 
 ### Limits and future work
 
-Local demo configuration is unsuitable for the public internet. Before deployment use a new database, restricted database role, HTTPS, trusted proxy configuration and managed credentials. Add durable rate limiting, backups, expired-session and orphan-image cleanup, moderation appeals, email verification and password recovery. Search uses substring matching, profile is read-only and payments and shipping are outside this assignment. No hosted service or independent security audit is claimed.
+Local demo configuration is unsuitable for the public internet. Before deployment use a new database, restricted database role, HTTPS, trusted proxy configuration and managed credentials. Add durable rate limiting, backups, expired-session and orphan-image cleanup, moderation appeals, email verification and password recovery. Search uses substring matching, profile is read-only and payments and shipping are outside this assignment. No independent security audit was performed. Use the local demo for review. [Render Free](https://render.com/docs/free) lacks persistent web disks and its free PostgreSQL database expires after 30 days. No external persistent storage account was configured, so there is no hosted demo.
 
 ## Verification
 
@@ -101,7 +105,7 @@ npx playwright install chromium --only-shell
 npm test
 ```
 
-Local verification on 30 December 2026 passed 66 backend tests with 97% statement coverage (408/421, excluding migrations and tests). Ruff, pip check, ESLint, TypeScript and the production build passed. Chromium passed 6/6 Playwright journeys including live delivery and the 375 px mobile layout. A fresh Compose project reached healthy status on all three services. See [TASK_TRACKER.md](TASK_TRACKER.md) for details. CI builds the production web image and runs both suites on GitHub Actions. The workflow is provided for future pushes.
+Local verification on 30 December 2026 passed 66 backend tests with 97% statement coverage (408/421, excluding migrations and tests). Ruff, pip check, ESLint, TypeScript and the production build passed. Chromium passed 6/6 Playwright journeys including live delivery and the 375 px mobile layout. A fresh Compose project reached healthy status on all three services. See [TASK_TRACKER.md](TASK_TRACKER.md) for details. CI builds the production web image and runs both suites on GitHub Actions. After the login hardening change, the [GitHub Actions run](https://github.com/SunilPaik1432/ReMarket/actions/runs/52639350326) passed 67 backend tests with 97% coverage (409/422 statements) and 6 Chromium journeys from a clean checkout.
 
 ## Credits
 

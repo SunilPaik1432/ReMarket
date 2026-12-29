@@ -31,10 +31,11 @@
 
 ## Applicant actions
 
-- [ ] Authorize publication and create a **new public GitHub repository** specifically for this assignment. Push the full local history. Check the repository creation date is no more than 20 days before submission.
-- [ ] Check the public URL while signed out, confirm the README renders, verify Actions and repeat quick start from a clean clone.
+- [x] Created [ReMarket](https://github.com/SunilPaik1432/ReMarket) on 30 December 2026 at 05:14 IST and preserved the full history. Eligible at verification.
+- [x] Public page returned HTTP 200 without credentials. README rendered. [Actions](https://github.com/SunilPaik1432/ReMarket/actions/runs/52639350326) passed from a clean checkout.
+- [ ] Recheck age at submission. Submit before 19 January 2027 at 05:14 IST to stay under 20 days.
 - [ ] Record 3–5 minutes in your own voice. Show the working app, relevant code and the locking problem. Use VIDEO_SCRIPT.md.
 - [ ] Upload to Google Drive. Set Anyone with the link to Viewer. Play it in an incognito window without signing in. An inaccessible or missing video is disqualifying.
 - [ ] Review SUBMISSION_RESPONSE.md. Supply the real public repository and video URLs in the application. Verify both one last time and submit yourself.
 
-Publication, recording, upload and final submission are pending.
+Recording, upload and final submission are pending.

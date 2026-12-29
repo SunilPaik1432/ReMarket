@@ -12,6 +12,6 @@ Use your own voice. Start with a fresh demo, open buyer, seller and admin in sep
 
 **2:25–3:35** Open api/offers.py and api/catalog.py. Point to lock, bid, decide and sold. Explain the hard problem in your own words. Two requests can read AVAILABLE at the same time. Locking separate offers would still allow both to win. Each operation therefore locks the same listing first, checks its current state, and finishes all related writes in one transaction. Show the partial unique winner index in api/migrations/versions/initial.py. Show test_race and the distinct PostgreSQL process IDs in api/test_market.py.
 
-**3:35–4:20** Show participant and updates in api/chat.py. Explain the session, participant check, committed rows and last message ID. Show the actual test summary and README quick start. Mention a limitation such as the polling cost per open socket. Close on the marketplace.
+**3:35–4:20** Show participant and updates in api/chat.py. Explain the session, participant check, committed rows and last message ID. Open the [public repository](https://github.com/SunilPaik1432/ReMarket) and show the [verified run](https://github.com/SunilPaik1432/ReMarket/actions/runs/52639350326) with 67 backend tests, 97% coverage and six browser journeys. Point out the README quick start. Mention a limitation such as the polling cost per open socket. Close on the marketplace.
 
 Play the recording back, confirm audible narration and a 3–5 minute runtime. Upload to Google Drive with Anyone with the link set to Viewer. Test playback in a signed-out private window.

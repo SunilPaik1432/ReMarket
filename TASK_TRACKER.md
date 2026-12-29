@@ -10,7 +10,15 @@
 - [x] Web lint, TypeScript and Next.js webpack production build passed. Reviewed Chromium screenshots at 1320×930 and 375×812.
 - [x] Playwright Chromium completed 6 of 6 journeys in 17.6 seconds against Compose. Direct sale, buyer filtering and saving, acceptance, live chat with reload, admin hide and mobile layout.
 - [x] Corrected Alembic import path, typed loading state and bodyless DELETE guard during verification. Browser acceptance test now waits for the committed outgoing bid before the seller opens the dashboard.
-- [x] Local documentation and review materials. No public remote configured.
-- [ ] Applicant publication, narrated video, signed-out link verification and submission.
+- [x] Published the original history to [ReMarket](https://github.com/SunilPaik1432/ReMarket) on 30 December 2026 at 05:14 IST (29 December 23:44 UTC). Anonymous HTTP 200 and README rendering confirmed.
+- [ ] Applicant recording, signed-out video verification and submission.
 
-CI is configured but has not run on GitHub. Commands and demo accounts are in README.md. See SUBMISSION_CHECKLIST.md for requirement mapping.
+## Final review
+
+Checked authentication, offer ownership, private threads, WebSocket origin and membership, image handling, reported-item moderation and transaction locking. Unknown accounts previously skipped password verification. Commit b04f5c0 adds a dummy Argon2 check and a regression test for the error response, absence of a session cookie and use of verification on both paths. The local focused run passed 19 tests and Ruff checks with the existing image and a read-only source mount.
+
+[GitHub Actions](https://github.com/SunilPaik1432/ReMarket/actions/runs/52639350326) passed on b04f5c0 from a clean checkout. Production Compose startup, Ruff, pip check, lint and TypeScript passed. PostgreSQL tests passed 67/67 in 5.78 seconds with 97% statement coverage (409/422). Chromium passed 6/6 in 8.2 seconds. GitHub reported automatic Node 24 execution for the two v4 JavaScript actions targeting Node 20.
+
+Reviewed the documented environment, seed accounts and reviewer startup. The running local catalog contained 22 available, one reserved and one sold item. No real credentials were identified in the tracked files or reachable Git history by pattern scan and review of credential defaults. Public credentials are local demo data. A scan cannot rule out every secret.
+
+Optional deployment stopped at feasibility review. [Render Free](https://render.com/docs/free) has no persistent web disks and expires PostgreSQL after 30 days. No separate authorized free persistent database and image store were available. No cloud service was created.
