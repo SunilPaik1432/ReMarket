@@ -121,6 +121,28 @@ def test_invalid_account(field, value):
     )
 
 
+def test_unknown_account_checks_password(people, monkeypatch):
+    import auth
+
+    verified = []
+    original = auth.ph.verify
+
+    def verify(self, encoded, password):
+        verified.append(encoded)
+        return original(encoded, password)
+
+    monkeypatch.setattr(type(auth.ph), "verify", verify)
+    c = client()
+    credentials = {"password": "invalid123456"}
+    for email in ["absent@example.com", "buyer@remarket.example.com"]:
+        response = c.post("/login", json={**credentials, "email": email})
+        assert response.status_code == 401
+        assert response.json() == {"detail": "Check your email and password"}
+        assert "set-cookie" not in response.headers
+    assert len(verified) == 2
+    assert verified[0] == auth.dummy_hash != verified[1]
+
+
 def test_wrong_password(people):
     assert (
         client()

@@ -24,6 +24,8 @@ if secure and ":local_demo_only@" in os.environ["DATABASE_URL"]:
 if secure and not origin.startswith("https://"):
     raise RuntimeError("HTTPS required")
 ph = PasswordHasher()
+# Keep negative logins on the same Argon2 path without a usable account.
+dummy_hash = ph.hash(secrets.token_urlsafe(32))
 limits = defaultdict(deque)
 mutex = Lock()
 
@@ -182,12 +184,12 @@ def login(data: Login, r: Response):
             .mappings()
             .first()
         )
+        u = dict(u) if u else {}
         try:
-            if not u:
-                raise VerifyMismatchError()
-            u = dict(u)
-            ph.verify(u.pop("password"), data.password)
+            ph.verify(u.pop("password", dummy_hash), data.password)
         except VerifyMismatchError:
+            raise HTTPException(401, "Check your email and password")
+        if not u:
             raise HTTPException(401, "Check your email and password")
         return session(c, r, u)
 
