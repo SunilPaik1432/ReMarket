@@ -1,0 +1,1 @@
+Build a single FastAPI service with PostgreSQL, then a Next.js client. Deliver account, catalog, negotiation, communication and moderation milestones. Gate release on isolated Compose, database races, browser journeys and documentation review.

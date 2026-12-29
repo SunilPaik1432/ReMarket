@@ -1,0 +1,4 @@
+- [x] Empty Git root confirmed. Ports 3030 and 8030 free. Keep PostgreSQL internal.
+- [ ] API and migrations
+- [ ] UI and demo
+- [ ] Integration and release review
