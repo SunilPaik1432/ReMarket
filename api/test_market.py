@@ -1,0 +1,459 @@
+import json
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from threading import Barrier
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy.exc import IntegrityError
+from starlette.websockets import WebSocketDisconnect
+
+import offers
+from auth import identify, origin
+from db import engine, one, run
+from main import app
+from seed import seed
+
+headers = {"X-ReMarket": "1", "Origin": origin}
+password = "DemoMarket!42"
+item = {
+    "title": "Maple desk",
+    "description": "Solid hardwood",
+    "condition": "Good",
+    "city": "Kochi",
+    "category": 2,
+    "price": 4500,
+}
+image = Path("photos/1.jpg").read_bytes()
+
+
+def client():
+    return TestClient(app, headers=headers)
+
+
+@pytest.fixture(scope="session")
+def people(database):
+    result = {}
+    for name in ["buyer", "seller", "buyer2", "seller2", "admin"]:
+        c = client()
+        r = c.post(
+            "/login",
+            json={"email": name + "@remarket.example.com", "password": password},
+        )
+        assert r.status_code == 200, r.text
+        result[name] = c
+    return result
+
+
+def publish(c, fields=item, photo=image):
+    return c.post(
+        "/listings",
+        data={"data": json.dumps(fields)},
+        files={"photos": ("../../cam.jpg", photo, "image/jpeg")},
+    )
+
+
+@pytest.fixture
+def listing(people):
+    r = publish(people["seller"])
+    assert r.status_code == 200, r.text
+    return "/listings/" + str(r.json()["id"])
+
+
+def bid(c, path, n=3000):
+    return c.post(path + "/offers", json={"amount": n})
+
+
+def offer(c, path):
+    return "/offers/" + str(bid(c, path).json()["id"])
+
+
+def states(path):
+    with engine.connect() as c:
+        return list(
+            run(
+                c,
+                "SELECT status FROM offers WHERE listing=:i ORDER BY id",
+                i=int(path.split("/")[-1]),
+            ).scalars()
+        )
+
+
+def test_seed_repeatable():
+    seed()
+    with engine.connect() as c:
+        assert run(c, "SELECT count(*) FROM users").scalar() == 5
+    assert len(client().get("/categories").json()) == 6
+    assert client().get("/health").status_code == 200
+
+
+def test_register_logout():
+    c = client()
+    user = {"email": "Name@example.com", "password": password, "name": "Test person"}
+    r = c.post("/register", json=user)
+    assert r.status_code == 200 and "password" not in r.json() and not r.json()["admin"]
+    assert "httponly" in r.headers["set-cookie"].lower()
+    assert c.get("/me").json()["email"] == "name@example.com"
+    token = c.cookies["sid"]
+    assert c.post("/register", json=user).status_code == 409
+    assert c.post("/logout").is_success and identify(token) is None
+    assert c.get("/me").status_code == 401
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [("email", "bad"), ("password", "short"), ("admin", True), ("name", "   ")],
+)
+def test_invalid_account(field, value):
+    assert (
+        client()
+        .post(
+            "/register",
+            json={
+                "name": "Jane",
+                "password": password,
+                "email": "a@example.com",
+                field: value,
+            },
+        )
+        .status_code
+        == 422
+    )
+
+
+def test_wrong_password(people):
+    assert (
+        client()
+        .post(
+            "/login",
+            json={"email": "buyer@remarket.example.com", "password": "invalid123456"},
+        )
+        .status_code
+        == 401
+    )
+
+
+def test_expiry():
+    c = client()
+    c.post(
+        "/register",
+        json={"name": "Jo", "password": password, "email": "expire@example.com"},
+    )
+    with engine.begin() as db:
+        run(
+            db,
+            "UPDATE sessions SET expires=now() WHERE uid=(SELECT id FROM users WHERE name='Jo')",
+        )
+    assert c.get("/me").status_code == 401
+
+
+def test_rate_limit():
+    c = client()
+    for _ in range(15):
+        assert c.post("/login", json={}).status_code == 422
+    assert c.post("/login", json={}).status_code == 429
+
+
+def test_csrf():
+    assert TestClient(app).post("/logout").status_code == 403
+    assert (
+        client()
+        .post("/logout", headers={"origin": "https://other.example"})
+        .status_code
+        == 403
+    )
+
+
+def test_size():
+    assert (
+        client().post("/logout", headers={"content-length": "16000001"}).status_code
+        == 413
+    )
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/me",
+        "/offers",
+        "/chats",
+        "/reports",
+        "/favourites",
+        "/listings?scope=mine",
+        "/listings?scope=saved",
+    ],
+)
+def test_anonymous(path):
+    assert client().get(path).status_code == 401
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("title", " "),
+        ("description", ""),
+        ("category", -1),
+        ("condition", "New"),
+        ("price", 0),
+        ("price", 2.1),
+        ("city", "\x00X"),
+        ("seller", 4),
+    ],
+)
+def test_invalid_listing(people, field, value):
+    assert publish(people["seller"], {**item, field: value}).status_code == 422
+
+
+@pytest.mark.parametrize(
+    "content,status",
+    [(b"MZfake", 422), (b"<svg/>", 422), (b"", 413), (b"X" * 5000001, 413)],
+)
+def test_invalid_photos(people, content, status):
+    assert publish(people["seller"], photo=content).status_code == status
+
+
+def test_photo_required(people):
+    assert (
+        people["seller"].post("/listings", data={"data": json.dumps(item)}).status_code
+        == 422
+    )
+
+
+def test_gallery(people, listing):
+    c = people["seller"]
+    filename = c.get(listing).json()["photos"][0]
+    assert len(filename) == 36 and c.get("/images/" + filename).content.startswith(
+        b"\xff\xd8"
+    )
+    assert c.get("/images/bad.exe").status_code == 404
+    r = c.put(
+        listing,
+        data={"data": json.dumps({**item, "price": 5000})},
+        files={"photos": ("other.jpg", image)},
+    )
+    assert r.status_code == 200 and c.get(listing).json()["price"] == 5000
+    assert c.get("/images/" + filename).status_code == 404
+
+
+def test_ownership(people, listing):
+    c = people["seller2"]
+    assert c.put(listing, data={"data": json.dumps(item)}).status_code == 403
+    assert c.post(listing + "/sold").status_code == 403
+
+
+def test_discovery(listing):
+    c = client()
+    path = "/listings?q=MAPLE&category=2&city=kochi&low=4500&high=4500"
+    r = c.get(path).json()["items"]
+    assert r and all(x["title"] == "Maple desk" and x["price"] == 4500 for x in r)
+    assert not c.get(path.replace("kochi", "Delhi")).json()["items"]
+    assert c.get("/listings").json()["more"]
+    assert c.get("/listings?page=2").json()["items"]
+
+
+@pytest.mark.parametrize(
+    "query", ["page=0", "low=10&high=5", "category=-1", "scope=admin", "low=2.5"]
+)
+def test_invalid_filters(query):
+    assert client().get("/listings?" + query).status_code == 422
+
+
+@pytest.mark.parametrize("amount", [0, -1, 1.5, "100", True, 1000000000])
+def test_bad_bid(people, listing, amount):
+    assert bid(people["buyer"], listing, amount).status_code == 422
+
+
+def test_self_bid(people, listing):
+    assert bid(people["seller"], listing).status_code == 403
+
+
+def test_duplicate_and_rebid(people, listing):
+    o = offer(people["buyer"], listing)
+    assert bid(people["buyer"], listing).status_code == 409
+    assert people["seller"].post(o + "/reject").is_success
+    assert people["seller"].post(o + "/accept").status_code == 409
+    assert bid(people["buyer"], listing).is_success
+    assert states(listing) == ["REJECTED", "PENDING"]
+
+
+@pytest.mark.parametrize("role", ["admin", "seller2", "buyer2"])
+def test_private_offers(people, listing, role):
+    o = offer(people["buyer"], listing)
+    c = people[role]
+    assert all("/offers/" + str(x["id"]) != o for x in c.get("/offers").json())
+    assert c.post(o + "/accept").status_code == 403
+    assert c.post(o + "/reject").status_code == 403
+
+
+def test_accept(people, listing):
+    o = offer(people["buyer"], listing)
+    bid(people["buyer2"], listing)
+    c = people["seller"]
+    assert c.post(o + "/accept").is_success
+    assert c.get(listing).json()["status"] == "RESERVED"
+    assert states(listing) == ["ACCEPTED", "CLOSED"]
+    assert c.post(o + "/accept").status_code == 409
+    assert bid(people["buyer2"], listing).status_code == 409
+    assert c.post(listing + "/sold").is_success
+    assert states(listing) == ["ACCEPTED", "CLOSED"]
+
+
+def test_direct_sale(people, listing):
+    bid(people["buyer"], listing)
+    c = people["seller"]
+    assert c.post(listing + "/sold").is_success
+    assert c.post(listing + "/sold").status_code == 409
+    assert bid(people["buyer2"], listing).status_code == 409
+    assert states(listing) == ["CLOSED"]
+
+
+def test_rollback(people, listing, monkeypatch):
+    o = offer(people["buyer"], listing)
+
+    def fail(c, i):
+        raise RuntimeError("test failure")
+
+    monkeypatch.setattr(offers, "close_pending", fail)
+    with pytest.raises(RuntimeError, match="test failure"):
+        people["seller"].post(o + "/accept")
+    assert states(listing) == ["PENDING"]
+    assert client().get(listing).json()["status"] == "AVAILABLE"
+
+
+def test_unique_winner(people, listing):
+    for name in ["buyer", "buyer2"]:
+        bid(people[name], listing)
+    with pytest.raises(IntegrityError), engine.begin() as c:
+        run(
+            c,
+            "UPDATE offers SET status='ACCEPTED' WHERE listing=:i",
+            i=int(listing.split("/")[-1]),
+        )
+    assert states(listing) == ["PENDING", "PENDING"]
+
+
+@pytest.mark.parametrize("race", ["accept", "bid", "sale"])
+def test_race(people, listing, monkeypatch, race):
+    a = offer(people["buyer"], listing)
+    if race == "accept":
+        b = offer(people["buyer2"], listing)
+    barrier = Barrier(2, timeout=15)
+    pids = set()
+    original = offers.lock
+
+    def sync(c, *args):
+        pids.add(one(c, "SELECT pg_backend_pid() AS pid")["pid"])
+        barrier.wait()
+        return original(c, *args)
+
+    monkeypatch.setattr(offers, "lock", sync)
+    seller = people["seller"]
+    with ThreadPoolExecutor(2) as pool:
+        x = pool.submit(
+            seller.post, listing + "/sold" if race == "sale" else a + "/accept"
+        )
+        y = (
+            pool.submit(seller.post, b + "/accept")
+            if race == "accept"
+            else pool.submit(bid, people["buyer2"], listing)
+        )
+        results = [x.result().status_code, y.result().status_code]
+    assert len(pids) == 2
+    if race == "accept":
+        assert sorted(results) == [200, 409]
+    else:
+        assert results in ([200, 200], [200, 409])
+    s = states(listing)
+    assert s.count("ACCEPTED") == int(race != "sale") and "PENDING" not in s
+    assert client().get(listing).json()["status"] == (
+        "SOLD" if race == "sale" else "RESERVED"
+    )
+
+
+def test_favourite(people, listing):
+    c = people["buyer"]
+    i = int(listing.split("/")[-1])
+    for _ in range(2):
+        assert c.put("/favourites/" + str(i)).is_success
+    assert (
+        i in c.get("/favourites").json()
+        and i not in people["buyer2"].get("/favourites").json()
+    )
+    assert c.get("/listings?scope=saved").json()["items"][0]["id"] == i
+    assert c.delete("/favourites/" + str(i)).is_success
+    assert i not in c.get("/favourites").json()
+
+
+@pytest.fixture
+def thread(people, listing):
+    c = people["buyer"]
+    t = c.post(listing + "/chat").json()["id"]
+    assert c.post(listing + "/chat").json()["id"] == t
+    return str(t)
+
+
+@pytest.mark.parametrize("role", ["buyer2", "seller2", "admin"])
+def test_private_chat(people, thread, role):
+    c = people[role]
+    assert c.get("/chats/" + thread).status_code == 404
+    assert c.post("/chats/" + thread, json={"body": "hello"}).status_code == 404
+    assert all(str(t["id"]) != thread for t in c.get("/chats").json())
+    with pytest.raises(WebSocketDisconnect), c.websocket_connect("/live/" + thread):
+        pytest.fail("Private socket accepted")
+
+
+def test_live_delivery(people, thread):
+    b, s = people["buyer"], people["seller"]
+    path = "/chats/" + thread
+    with s.websocket_connect("/live/" + thread) as ws:
+        m = b.post(path, json={"body": "hello"}).json()
+        assert ws.receive_json()["id"] == m["id"]
+        assert s.get(path).json() == [m]
+    n = s.post(path, json={"body": "reply"}).json()
+    with b.websocket_connect("/live/" + thread + "?after=" + str(m["id"])) as ws:
+        assert ws.receive_json()["id"] == n["id"]
+
+
+def test_origin(people, thread):
+    with (
+        pytest.raises(WebSocketDisconnect),
+        people["buyer"].websocket_connect(
+            "/live/" + thread, headers={"origin": "https://other.example"}
+        ),
+    ):
+        pytest.fail("Wrong origin")
+
+
+def test_chat_validation(people, thread, listing):
+    assert (
+        people["buyer"].post("/chats/" + thread, json={"body": " "}).status_code == 422
+    )
+    assert people["seller"].post(listing + "/chat").status_code == 403
+
+
+def test_admin_required(people, listing):
+    assert people["buyer"].get("/reports").status_code == 403
+    assert people["seller"].post(listing + "/hide").status_code == 403
+    assert people["admin"].post(listing + "/hide").status_code == 404
+
+
+def test_moderation(people, listing, thread):
+    b, a = people["buyer"], people["admin"]
+    body = {"reason": "Wrong category"}
+    img = b.get(listing).json()["photos"][0]
+    bid(b, listing)
+    assert b.post(listing + "/report", json=body).is_success
+    assert b.post(listing + "/report", json=body).status_code == 409
+    assert a.get("/reports").json()[0]["reason"] == body["reason"]
+    assert a.post(listing + "/hide").is_success
+    assert a.post(listing + "/hide").status_code == 409
+    assert states(listing) == ["CLOSED"]
+    assert bid(b, listing).status_code == 409
+    assert (
+        b.get(listing).status_code == 404 and b.get("/images/" + img).status_code == 404
+    )
+    assert b.post("/chats/" + thread, json={"body": "hello"}).status_code == 409
+    assert all(
+        str(x["id"]) != listing.split("/")[-1]
+        for x in b.get("/listings").json()["items"]
+    )

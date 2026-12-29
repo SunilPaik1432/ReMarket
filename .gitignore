@@ -12,3 +12,4 @@ __pycache__/
 .ruff_cache/
 uploads/
 *.log
+next-env.d.ts

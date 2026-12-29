@@ -1,6 +1,8 @@
 from alembic import op
-revision="001"
-down_revision=None
+
+revision = "001"
+down_revision = None
+
 
 def upgrade():
     op.execute("""
@@ -24,6 +26,8 @@ def upgrade():
     CREATE TABLE reports(id serial PRIMARY KEY,listing int NOT NULL REFERENCES listings,reporter int NOT NULL REFERENCES users,reason varchar(500) NOT NULL,created timestamptz NOT NULL DEFAULT now(),UNIQUE(listing,reporter));
     """)
 
-def downgrade():
-    op.execute("DROP TABLE reports,favourites,messages,conversations,offers,images,listings,categories,sessions,users")
 
+def downgrade():
+    op.execute(
+        "DROP TABLE reports,favourites,messages,conversations,offers,images,listings,categories,sessions,users"
+    )
