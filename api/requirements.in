@@ -1,0 +1,10 @@
+fastapi[standard]<1
+sqlalchemy<2.2
+alembic<2
+psycopg[binary]<4
+argon2-cffi
+Pillow
+pytest
+pytest-cov
+ruff
+httpx<0.29
