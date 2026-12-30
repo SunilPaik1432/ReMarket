@@ -16,7 +16,7 @@ def offers(u=Me):
     with engine.connect() as c:
         return rows(
             c,
-            """SELECT o.*,l.title,l.seller,l.hidden,u.name AS bidder FROM offers o
+            """SELECT o.*,l.title,l.seller,l.hidden,l.status AS listing_status,u.name AS bidder FROM offers o
         JOIN listings l ON l.id=o.listing JOIN users u ON u.id=o.buyer
         WHERE o.buyer=:uid OR l.seller=:uid ORDER BY o.id DESC""",
             uid=u["id"],

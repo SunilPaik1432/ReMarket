@@ -194,6 +194,12 @@ def login(data: Login, r: Response):
         return session(c, r, u)
 
 
+@app.get("/session")
+def current_session(req: Request):
+    account = identify(req.cookies.get("sid", ""))
+    return dict(account) if account else None
+
+
 @app.get("/me")
 def profile(u=Me):
     return u

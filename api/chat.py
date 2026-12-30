@@ -63,7 +63,7 @@ def inbox(u=Me):
     with engine.connect() as c:
         return rows(
             c,
-            """SELECT t.id,l.title,l.hidden,p.name,
+            """SELECT t.id,l.title,l.hidden,l.status AS listing_status,p.name,
         (SELECT body FROM messages WHERE conversation=t.id ORDER BY id DESC LIMIT 1) AS last
         FROM conversations t JOIN listings l ON l.id=t.listing
         JOIN users p ON p.id=CASE WHEN t.buyer=:u THEN seller ELSE buyer END

@@ -479,3 +479,59 @@ def test_moderation(people, listing, thread):
         str(x["id"]) != listing.split("/")[-1]
         for x in b.get("/listings").json()["items"]
     )
+
+
+def test_session_probe():
+    c = client()
+    assert c.get("/session").json() is None
+    account = c.post(
+        "/register",
+        json={"email": "probe@example.com", "name": "Test User", "password": password},
+    ).json()
+    assert c.get("/session").json() == account
+    c.post("/logout")
+    assert c.get("/session").json() is None
+
+
+def test_delete_access_and_history(people, listing, thread):
+    seller, buyer = people["seller"], people["buyer"]
+    item = buyer.get(listing).json()
+    i = item["id"]
+    buyer.put(f"/favourites/{i}")
+    assert bid(buyer, listing).is_success
+    assert buyer.delete(listing).status_code == 403
+    assert people["admin"].delete(listing).status_code == 403
+    assert client().delete(listing).status_code == 401
+    assert seller.delete(listing).is_success
+    assert seller.delete(listing).status_code == 409
+    assert seller.get(listing).status_code == 404
+    assert buyer.get("/images/" + item["photos"][0]).status_code == 404
+    assert i not in buyer.get("/favourites").json()
+    assert states(listing) == ["CLOSED"]
+    assert bid(buyer, listing).status_code == 409
+    assert buyer.get("/chats/" + thread).is_success
+    assert buyer.post("/chats/" + thread, json={"body": "blocked"}).status_code == 409
+
+
+def test_reserved_delete_and_sale_history(people, listing):
+    seller, buyer = people["seller"], people["buyer"]
+    o = offer(buyer, listing)
+    assert seller.post(o + "/accept").is_success
+    assert seller.delete(listing).status_code == 409
+    assert seller.post(listing + "/sold").is_success
+    record = buyer.get("/offers").json()[0]
+    assert record["status"] == "ACCEPTED" and record["listing_status"] == "SOLD"
+    assert seller.delete(listing).is_success
+    assert states(listing) == ["ACCEPTED"]
+
+
+def test_simultaneous_buyers(people, listing):
+    gate = Barrier(2, timeout=10)
+
+    def submit(role):
+        gate.wait()
+        return bid(people[role], listing).status_code
+
+    with ThreadPoolExecutor(2) as pool:
+        assert list(pool.map(submit, ["buyer", "buyer2"])) == [200, 200]
+    assert states(listing) == ["PENDING", "PENDING"]

@@ -48,7 +48,7 @@ def lock(c, i, u=None):
     if u and item["seller"] != u["id"]:
         raise HTTPException(403, "Only the seller can do this")
     if item["hidden"]:
-        raise HTTPException(409, "Listing hidden by moderation")
+        raise HTTPException(409, "Listing unavailable")
     return item
 
 

@@ -26,6 +26,19 @@ def report(i: ID, data: Report, u=Me):
     return True
 
 
+@app.delete("/listings/{i}")
+def delete_listing(i: ID, u=Me):
+    with engine.begin() as c:
+        item = lock(c, i, u)
+        if item["status"] == "RESERVED":
+            raise HTTPException(409, "Complete the reserved sale before deleting")
+        # Keep the row for the parties' private history and moderation records.
+        run(c, "UPDATE listings SET hidden=true, deleted_at=now() WHERE id=:i", i=i)
+        close_pending(c, i)
+        run(c, "DELETE FROM favourites WHERE listing=:i", i=i)
+    return True
+
+
 def admin(u):
     if not u["admin"]:
         raise HTTPException(403, "Administrator required")
@@ -37,7 +50,7 @@ def reports(u=Me):
     with engine.connect() as c:
         return rows(
             c,
-            "SELECT r.*,l.title,l.hidden FROM reports r JOIN listings l ON l.id=listing ORDER BY r.id DESC",
+            "SELECT r.*,l.title,l.hidden,l.deleted_at,l.status AS listing_status FROM reports r JOIN listings l ON l.id=listing ORDER BY r.id DESC",
         )
 
 
