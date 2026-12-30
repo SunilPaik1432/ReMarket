@@ -22,3 +22,11 @@ Checked authentication, offer ownership, private threads, WebSocket origin and m
 Reviewed the documented environment, seed accounts and reviewer startup. The running local catalog contained 22 available, one reserved and one sold item. No real credentials were identified in the tracked files or reachable Git history by pattern scan and review of credential defaults. Public credentials are local demo data. A scan cannot rule out every secret.
 
 Optional deployment stopped at feasibility review. [Render Free](https://render.com/docs/free) has no persistent web disks and expires PostgreSQL after 30 days. No separate authorized free persistent database and image store were available. No cloud service was created.
+
+## Local handoff · 30 December 2026
+
+Only the API was rebuilt from verified commit 2a03d1f. The running authentication file matched Git after line ending normalization. The database and web container IDs stayed unchanged. The data dump excluding sessions and the checksums of all 24 photos matched before and after. All services reported healthy.
+
+Chromium confirmed five demo logins, the buyer's live DSLR thread, two pending seller offers, the admin report queue and HTTP 403 on reports for all four non-admin accounts. Desktop and mobile screenshots were reviewed. No UI changes were needed. The [verified CI run](https://github.com/SunilPaik1432/ReMarket/actions/runs/52639853886) covers the unchanged application.
+
+[Supabase Free](https://supabase.com/pricing) offers hosted PostgreSQL and object storage, but no authenticated project was available for this assignment and the API currently writes to a local volume. [Neon Free](https://neon.com/pricing) can provide PostgreSQL but does not provide the mounted image volume this app uses. No authorized combination of free services was available for a secure deployment.

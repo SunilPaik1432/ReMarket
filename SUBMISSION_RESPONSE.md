@@ -1,9 +1,9 @@
-I built ReMarket with Next.js, React, TypeScript and Tailwind, backed by a FastAPI application and PostgreSQL. Sellers can publish photographed items and manage offers. Buyers can search, filter, save listings, negotiate and chat. Users can report listings and administrators can hide reported items.
+﻿I built ReMarket, a responsive second-hand marketplace where sellers can publish items with photos and buyers can search by keyword, filter by city, category and price, save favourites, make offers and chat in real time. Sellers can accept or reject offers and mark items sold. Users can report listings, and administrators can hide reported items.
 
-The hardest problem was keeping an offer decision consistent when other requests arrive simultaneously. Bidding, deciding an offer and marking an item sold acquire the same PostgreSQL listing lock. Acceptance reserves the item and closes competing pending offers in one transaction. A partial unique index independently prevents two accepted offers. Tests coordinate separate PostgreSQL sessions and exercise rollback.
+I used Next.js, React, TypeScript and Tailwind CSS for the frontend, with FastAPI, SQLAlchemy and PostgreSQL for the backend. The API enforces ownership and participant checks for private offers, messages and WebSocket connections. Messages are stored before delivery, and reconnecting clients resume from the last message ID.
 
-The backend limits private data to the buyer and listing owner, including on the live message stream. Reconnecting clients resume from the last committed message ID. Docker Compose runs migrations and initializes a local demo with sample accounts, listings and conversations. The README explains how to run the app and reproduce the checks.
+The main technical challenge was preventing two offers from winning simultaneously. Bidding, offer decisions and sales lock the same listing row in PostgreSQL. Accepting an offer reserves the item and closes competing bids in one transaction. A partial unique index enforces a single accepted offer per listing. I tested competing requests using independent database connections.
 
-Public repository · https://github.com/SunilPaik1432/ReMarket
+GitHub Actions passed 67 backend tests with 97% statement coverage and six Playwright journeys. The README includes Docker Compose setup, demo logins and 24 sample listings.
 
-[GitHub Actions](https://github.com/SunilPaik1432/ReMarket/actions/runs/52639350326) verified the Compose startup, 67 PostgreSQL-backed tests with 97% backend statement coverage, frontend lint and type checks, and six Chromium journeys. The README includes local reviewer setup and screenshots. No hosted demo is provided.
+Repository: https://github.com/SunilPaik1432/ReMarket
