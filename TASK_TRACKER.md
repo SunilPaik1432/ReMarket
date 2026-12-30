@@ -1,5 +1,11 @@
 # Verification record · 30 December 2026 IST
 
+## Latest acceptance audit
+
+The [GitHub Actions run](https://github.com/SunilPaik1432/ReMarket/actions/runs/52649026058) for application commit 813962c passed 71 backend tests in 7.05 seconds with 97% statement coverage (423/436, excluding migrations and tests) and 10 Chromium journeys in 17.1 seconds. It also passed fresh Compose startup, Ruff, dependency checks, ESLint, TypeScript and the Next.js production build. See [the detailed matrix](ACCEPTANCE_AUDIT.md) for live HTTP, WebSocket, SQL, UI and persistence results. Prior counts below describe earlier builds.
+
+## Original verification
+
 - [x] Git root and free host ports verified. Existing PostgreSQL port 5432 untouched.
 - [x] Data model, migration, sessions, catalog, transaction rules, conversations, favourites and moderation.
 - [x] Demo accounts, 24 bundled photos, responsive web app and CI.

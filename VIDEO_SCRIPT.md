@@ -1,4 +1,4 @@
-﻿# ReMarket walkthrough · 4 minutes 25 seconds
+# ReMarket walkthrough · 4 minutes 25 seconds
 
 Use your own voice. Each **Show** line is a stage direction. Read the quoted text in your own words and leave room for the clicks.
 
@@ -12,7 +12,7 @@ Open http://localhost:3030 in three separate browser profiles. Tabs in one profi
 | Seller · Mira | seller@remarket.example.com | [Sell](http://localhost:3030/#new) |
 | Admin · Aditi | admin@remarket.example.com | [Moderate reports](http://localhost:3030/#reports) |
 
-Arrange the buyer and seller windows side by side for chat. Keep the admin window separate. Prepare the code tabs listed below at a readable zoom and the [passing Actions run](https://github.com/SunilPaik1432/ReMarket/actions/runs/52639853886). Hide notifications and credentials.
+Arrange the buyer and seller windows side by side for chat. Keep the admin window separate. Prepare the code tabs listed below at a readable zoom and the [passing Actions run](https://github.com/SunilPaik1432/ReMarket/actions/runs/52649026058). Hide notifications and credentials.
 
 For a repeatable demo, use a new listing rather than deciding either seeded DSLR offer. Prepare the seller form with **Weekend camera**, Electronics, Good, Bengaluru, ₹28,000 and “Working camera with lens and padded case.” Keep `api/photos/1.jpg` ready. The sale and moderation steps affect only this new item. If rehearsing, give each new listing a distinct title.
 
@@ -56,11 +56,11 @@ For a repeatable demo, use a new listing rather than deciding either seeded DSLR
 
 ## 3:40–4:25 · Show authorization and close
 
-**Show** [api/chat.py lines 75–119](api/chat.py#L75-L119) and [lines 120–144](api/chat.py#L120-L144). Point to the participant query and socket checks. Optional client reference [web/app/page.tsx lines 951–961](web/app/page.tsx#L951-L961). Finish on the green Actions run and the [README](README.md).
+**Show** [api/chat.py lines 75–119](api/chat.py#L75-L119) and [lines 120–144](api/chat.py#L120-L144). Point to the participant query and socket checks. Optional client reference [web/app/page.tsx lines 1015–1026](web/app/page.tsx#L1015-L1026). Finish on the green Actions run and the [README](README.md).
 
 > For private messages, the server checks that the signed-in user is the buyer or the listing owner. Admin status alone gives no access. The WebSocket checks the origin and session, then verifies membership before sending updates. The browser remembers the last message ID so it can reconnect without showing duplicates.
 >
-> The application uses Next.js and FastAPI. GitHub Actions verified the Docker setup, 67 backend tests and six browser journeys. The README has the startup command and demo accounts. Thanks for watching.
+> The application uses Next.js and FastAPI. GitHub Actions verified the Docker setup, 71 backend tests and ten browser journeys. The README has the startup command and demo accounts. Thanks for watching.
 
 ## After recording
 

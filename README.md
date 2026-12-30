@@ -2,9 +2,9 @@
 
 A local second-hand marketplace for the Everything About AI assignment. Browse without an account. Sign in to sell, make an offer, save favourites, report an item or start a live conversation. Currency is whole Indian rupees throughout.
 
-[Desktop screenshot](docs/home1320.png) · [Mobile screenshot](docs/home375.png)
+[Desktop screenshot](docs/home1320.png) · [Tablet screenshot](docs/home768.png) · [Mobile screenshot](docs/home375.png)
 
-[Public repository](https://github.com/SunilPaik1432/ReMarket) · [Verified workflow run](https://github.com/SunilPaik1432/ReMarket/actions/runs/52639350326)
+[Public repository](https://github.com/SunilPaik1432/ReMarket) · [Verified workflow run](https://github.com/SunilPaik1432/ReMarket/actions/runs/52649026058)
 
 ## Run the demo
 
@@ -30,9 +30,19 @@ All five local accounts use **DemoMarket!42**. Never use this password outside a
 | buyer2@remarket.example.com | Outgoing offers, a rejected bike bid and a pending camera bid |
 | admin@remarket.example.com | Profile → Moderate reports → inspect and hide a reported listing |
 
-Use separate browser profiles for simultaneous sessions. Visit Sell to publish up to four photos. Choose a price, city, condition and category. Use search and Filters together. Sellers can edit available items, review incoming offers, reject a bid or reserve by accepting. Open a listing as its owner to mark it sold. Sign out from Profile.
+Use separate browser profiles for simultaneous sessions. Visit Sell to publish up to four photos. Choose a price, city, condition and category. Use search and Filters together. Sellers can edit available items, review incoming offers, reject a bid or reserve by accepting. Open a listing as its owner to mark it sold. Delete listing removes an available or sold listing from public view and closes pending offers. Reserved items must be marked sold before removal. Deleted items keep private history and stored images, with public access disabled. Sign out from Profile.
 
-The API runs Alembic before startup. In demo mode, `python seed.py` initializes an empty user table under an advisory lock with 24 items and example activity. Re-running leaves existing data alone. For a fresh demo use another Compose project name and free ports. Always use separate storage for non-demo installations.
+The API runs Alembic before startup. In demo mode, `python seed.py` initializes an empty user table under an advisory lock with 24 items and example activity. Re-running leaves existing data alone. For a fresh demo use another Compose project name and free ports. For example, in a separate PowerShell session run the following from the root.
+
+```powershell
+$env:COMPOSE_PROJECT_NAME='remarket_review'
+$env:WEB_PORT='3032'
+$env:API_PORT='8032'
+$env:E2E_URL='http://localhost:3032'
+docker compose up -d --build --wait
+```
+
+Open http://localhost:3032 for this example. Always use separate storage for non-demo installations.
 
 ## Configuration
 
@@ -68,8 +78,8 @@ Next.js App Router renders a hash-navigated React client with Tailwind and custo
 
 | Area | API and storage |
 | --- | --- |
-| Accounts | POST /register, /login, /logout and GET /me. Users have many expiring sessions. |
-| Catalog | GET /categories, GET or POST /listings, GET or PUT /listings/{id}, GET /images/{name}. Each listing has a seller, category and ordered image rows. Search title and description, match city ignoring case, filter inclusive prices and paginate by 12 newest IDs. PUT can replace the gallery. |
+| Accounts | POST /register, /login, /logout and GET /me. GET /session returns the current account or null. Users have many expiring sessions. |
+| Catalog | GET /categories, GET or POST /listings, GET, PUT or DELETE /listings/{id}, GET /images/{name}. Each listing has a seller, category and ordered image rows. Search title and description, match city ignoring case, filter inclusive prices and paginate by 12 newest IDs. PUT can replace the gallery. |
 | Negotiation | POST /listings/{id}/offers, GET /offers, POST /offers/{id}/accept or /reject, POST /listings/{id}/sold. A buyer may have one pending bid per item. Rejection allows a new bid. |
 | Communication | POST /listings/{id}/chat creates or retrieves one conversation per buyer and listing. GET /chats lists participants’ threads. GET or POST /chats/{id} reads history or persists a message. WS /live/{id}?after=0 streams committed rows. |
 | Saved items | GET /favourites, PUT or DELETE /favourites/{id}. Unique user and listing pairs. |
@@ -91,6 +101,8 @@ Local demo configuration is unsuitable for the public internet. Before deploymen
 
 ## Verification
 
+See the [acceptance matrix](ACCEPTANCE_AUDIT.md) for executed checks, limitations and corrections.
+
 Run against an isolated demo. Browser tests create listings and change state. The backend suite creates and drops only a random test schema and uses temporary photos.
 
 ```sh
@@ -105,7 +117,7 @@ npx playwright install chromium --only-shell
 npm test
 ```
 
-Local verification on 30 December 2026 passed 66 backend tests with 97% statement coverage (408/421, excluding migrations and tests). Ruff, pip check, ESLint, TypeScript and the production build passed. Chromium passed 6/6 Playwright journeys including live delivery and the 375 px mobile layout. A fresh Compose project reached healthy status on all three services. See [TASK_TRACKER.md](TASK_TRACKER.md) for details. CI builds the production web image and runs both suites on GitHub Actions. After the login hardening change, the [GitHub Actions run](https://github.com/SunilPaik1432/ReMarket/actions/runs/52639350326) passed 67 backend tests with 97% coverage (409/422 statements) and 6 Chromium journeys from a clean checkout.
+The [GitHub Actions run](https://github.com/SunilPaik1432/ReMarket/actions/runs/52649026058) for application commit 813962c passed 71 backend tests in 7.05 seconds with 97% statement coverage (423/436, excluding migrations and tests) and 10 Chromium journeys in 17.1 seconds. It also passed fresh Compose startup, Ruff, dependency checks, ESLint, TypeScript and the Next.js production build.
 
 ## Credits
 
