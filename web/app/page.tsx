@@ -1,13 +1,5 @@
 "use client";
-import {
-  createContext,
-  useContext,
-  useState,
-  useEffect,
-  useRef,
-  FormEvent,
-  ReactNode,
-} from "react";
+import { useState, useEffect, useRef, FormEvent, ReactNode } from "react";
 import {
   Recycle,
   Heart,
@@ -29,76 +21,118 @@ import {
   WashingMachine,
   HandCoins,
   Flag,
+  Share2,
+  ShieldCheck,
+  ZoomIn,
+  Clock,
+  AlertTriangle,
 } from "lucide-react";
 import {
   api,
   base,
   useData,
   money,
+  shortDate,
   User,
   Item,
   Page,
-  Chat,
-  Message,
-  Offer,
-  Report,
   Category,
+  SuggestItem,
+  POPULAR_CITIES,
+  SUBCATEGORIES,
 } from "./client";
+import {
+  MarketContext,
+  useMarket,
+  go,
+  Action,
+  State,
+  SkeletonGrid,
+  Link,
+  Badge,
+  Save,
+  Card,
+  CompareBar,
+  Lightbox,
+  NotificationBell,
+} from "./components";
+import {
+  Editor,
+  Offers,
+  Inbox,
+  ProfilePage,
+  PublicSellerPage,
+  BuyerHub,
+  AdminConsole,
+} from "./dashboards";
 
-const go = (path: string) => {
-  location.hash = path;
-};
 const values = (e: FormEvent<HTMLFormElement>) => {
   e.preventDefault();
   return new FormData(e.currentTarget);
 };
-type Action = (
-  job: () => Promise<unknown>,
-  note?: string,
-  target?: string,
-) => void;
-type Session = {
-  me: User | null;
-  saved: number[];
-  cats: Category[];
-  act: Action;
-  refresh: () => void;
-  save: (i: number) => void;
-};
-const Context = createContext<Session>(null!);
-const useMarket = () => useContext(Context);
-function State({ error, empty }: { error?: string; empty?: string }) {
-  return (
-    <div className="state" role={error ? "alert" : "status"}>
-      {error || empty || "Loading…"}
-    </div>
-  );
-}
-function Link({
-  to,
-  children,
-  style = "",
-}: {
-  to: string;
-  children: ReactNode;
-  style?: string;
-}) {
-  return (
-    <a className={style} href={"#" + to}>
-      {children}
-    </a>
-  );
-}
+
 export default function Market() {
-  const [me, setMe] = useState<User | null>(null),
-    [ready, setReady] = useState(false),
-    [saved, setSaved] = useState<number[]>([]),
-    [route, setRoute] = useState(""),
-    [version, bump] = useState(0),
-    [feedback, setFeedback] = useState({ text: "", bad: false });
+  const [me, setMe] = useState<User | null>(null);
+  const [ready, setReady] = useState(false);
+  const [saved, setSaved] = useState<number[]>([]);
+  const [compare, setCompare] = useState<Item[]>([]);
+  const [unreadChats, setUnreadChats] = useState(0);
+  const [route, setRoute] = useState("");
+  const [version, bump] = useState(0);
+  const [feedback, setFeedback] = useState({ text: "", bad: false });
+  const [recentIds, setRecentIds] = useState<number[]>([]);
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
+  const [suggests, setSuggests] = useState<SuggestItem[]>([]);
+  const [searchFocused, setSearchFocused] = useState(false);
+
   const cats = useData<Category[]>("/categories");
   const busy = useRef(false);
   const refresh = () => bump((x) => x + 1);
+
+  const refreshCounts = () => {
+    api<{ unread: number }>("/chats/unread")
+      .then((r) => setUnreadChats(r.unread))
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      try {
+        setRecentIds(
+          JSON.parse(localStorage.getItem("remarket_recent_items") || "[]"),
+        );
+        setRecentSearches(
+          JSON.parse(
+            localStorage.getItem("remarket_recent_searches") || "[]",
+          ),
+        );
+      } catch {}
+    });
+  }, []);
+
+  const recordSearch = (term: string) => {
+    const clean = term.trim();
+    if (!clean) return;
+    setRecentSearches((prev) => {
+      const next = [clean, ...prev.filter((x) => x !== clean)].slice(0, 6);
+      try {
+        localStorage.setItem("remarket_recent_searches", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const recordView = (id: number) => {
+    setRecentIds((prev) => {
+      if (prev[0] === id) return prev;
+      const next = [id, ...prev.filter((x) => x !== id)].slice(0, 12);
+      try {
+        localStorage.setItem("remarket_recent_items", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
   useEffect(() => {
     function sync() {
       setRoute(location.hash.slice(1));
@@ -109,6 +143,7 @@ export default function Market() {
     function expired() {
       setMe(null);
       setSaved([]);
+      setUnreadChats(0);
       setFeedback({ text: "Session expired. Sign in again.", bad: true });
       go("login");
     }
@@ -118,6 +153,7 @@ export default function Market() {
         if (!u) return;
         setMe(u);
         setSaved(await api<number[]>("/favourites"));
+        refreshCounts();
       })
       .catch(() => {})
       .finally(() => setReady(true));
@@ -126,6 +162,7 @@ export default function Market() {
       window.removeEventListener("session-expired", expired);
     };
   }, []);
+
   useEffect(() => {
     if (feedback.text) {
       const timer = setTimeout(
@@ -135,6 +172,7 @@ export default function Market() {
       return () => clearTimeout(timer);
     }
   }, [feedback]);
+
   const act: Action = async (job, note = "", target) => {
     if (busy.current) return;
     busy.current = true;
@@ -154,6 +192,7 @@ export default function Market() {
       busy.current = false;
     }
   };
+
   const save = (i: number) => {
     if (!me) return go("login");
     const has = saved.includes(i);
@@ -166,26 +205,47 @@ export default function Market() {
       has ? "Removed from favourites" : "Saved to favourites",
     );
   };
+
+  const toggleCompare = (x: Item) => {
+    setCompare((prev) => {
+      if (prev.some((c) => c.id === x.id))
+        return prev.filter((c) => c.id !== x.id);
+      if (prev.length >= 3) {
+        setFeedback({
+          text: "Compare up to 3 items at a time",
+          bad: true,
+        });
+        return prev;
+      }
+      return [...prev, x];
+    });
+  };
+
   const [path, query = ""] = route.split("?"),
     [screen, key] = path.split("/");
   const params = new URLSearchParams(query);
+
   const login = async (data: FormData) => {
     const u = await api<User>("/" + screen, Object.fromEntries(data));
     setMe(u);
     setSaved(await api<number[]>("/favourites"));
+    refreshCounts();
   };
+
   const logout = () =>
     act(
       async () => {
         await api("/logout", {});
         setMe(null);
         setSaved([]);
+        setUnreadChats(0);
       },
       "Signed out",
       "",
     );
+
   let content: ReactNode;
-  if (!ready || !cats.data) content = <State error={cats.error} />;
+  if (!ready || !cats.data) content = <SkeletonGrid />;
   else if (screen === "login" || screen === "register")
     content = (
       <section className="panel narrow">
@@ -234,7 +294,9 @@ export default function Market() {
     (!["saved", "mine"].includes(screen) || me)
   )
     content = <Catalog screen={screen} params={params} />;
-  else if (screen === "item") content = <Details id={key} />;
+  else if (screen === "item")
+    content = <Details id={key} onView={recordView} />;
+  else if (screen === "user") content = <PublicSellerPage id={key} />;
   else if (!me)
     content = (
       <section className="panel narrow">
@@ -249,37 +311,32 @@ export default function Market() {
   else if (screen === "edit") content = <Details id={key} edit />;
   else if (screen === "offers" || screen === "seller")
     content = <Offers seller={screen === "seller"} />;
-  else if (screen === "inbox") content = <Inbox id={Number(key)} />;
-  else if (screen === "reports" && me.admin) content = <Reports />;
-  else if (screen === "profile")
+  else if (screen === "buyer")
     content = (
-      <section className="panel narrow">
-        <small>YOUR PROFILE</small>
-        <h1>{me.name}</h1>
-        <p>{me.email}</p>
-        <div className="grid gap-4 my-6">
-          {[
-            ["seller", "Seller dashboard"],
-            ["mine", "My listings"],
-            ["offers", "My offers"],
-            ["saved", "Favourites"],
-            ["inbox", "Messages"],
-            ...(me.admin ? [["reports", "Moderate reports"]] : []),
-          ].map(([a, b]) => (
-            <Link key={a} to={a}>
-              {b} →
-            </Link>
-          ))}
-        </div>
-        <button className="ghost" onClick={logout}>
-          Sign out
-        </button>
-      </section>
+      <BuyerHub recentIds={recentIds} recentSearches={recentSearches} />
     );
+  else if (screen === "inbox") content = <Inbox id={Number(key)} />;
+  else if ((screen === "reports" || screen === "admin") && me.admin)
+    content = <AdminConsole />;
+  else if (screen === "profile") content = <ProfilePage onLogout={logout} />;
   else content = <State error="Page unavailable" />;
+
   return (
-    <Context.Provider
-      value={{ me, saved, cats: cats.data || [], act, save, refresh }}
+    <MarketContext.Provider
+      value={{
+        me,
+        setMe,
+        saved,
+        cats: cats.data || [],
+        compare,
+        toggleCompare,
+        clearCompare: () => setCompare([]),
+        act,
+        save,
+        refresh,
+        unreadChats,
+        refreshCounts,
+      }}
     >
       <header>
         <div className="wrap bar">
@@ -287,39 +344,135 @@ export default function Market() {
             <Recycle size={31} strokeWidth={2.6} />
             ReMarket
           </Link>
-          <form
-            className="search"
-            key={screen + ":" + (params.get("q") || "")}
-            onSubmit={(e) => {
-              const f = values(e);
-              const next = new URLSearchParams(
-                screen === "browse" ? query : "",
-              );
-              next.delete("page");
-              next.set("q", String(f.get("q")));
-              go("browse?" + next);
-            }}
-          >
-            <Search />
-            <input
-              name="q"
-              placeholder="Search for anything"
-              aria-label="Search listings"
-              maxLength={100}
-              defaultValue={params.get("q") || ""}
-            />
-            <button aria-label="Search">
-              <ArrowRight />
-            </button>
-          </form>
+
+          <div className="city-picker">
+            <MapPin size={16} />
+            <select
+              aria-label="Browse location"
+              value={params.get("city") || ""}
+              onChange={(e) => {
+                const next = new URLSearchParams(
+                  screen === "browse" ? query : "",
+                );
+                next.delete("page");
+                if (e.target.value) next.set("city", e.target.value);
+                else next.delete("city");
+                go("browse?" + next);
+              }}
+            >
+              <option value="">All India</option>
+              {POPULAR_CITIES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="search-wrap">
+            <form
+              className="search"
+              key={screen + ":" + (params.get("q") || "")}
+              onSubmit={(e) => {
+                const f = values(e);
+                const term = String(f.get("q") || "");
+                recordSearch(term);
+                setSuggests([]);
+                setSearchFocused(false);
+                const next = new URLSearchParams(
+                  screen === "browse" ? query : "",
+                );
+                next.delete("page");
+                next.set("q", term);
+                go("browse?" + next);
+              }}
+            >
+              <Search />
+              <input
+                name="q"
+                placeholder="Search for anything"
+                aria-label="Search listings"
+                maxLength={100}
+                autoComplete="off"
+                defaultValue={params.get("q") || ""}
+                onFocus={() => setSearchFocused(true)}
+                onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
+                onChange={(e) => {
+                  const val = e.target.value.trim();
+                  if (val.length < 2) {
+                    setSuggests([]);
+                    return;
+                  }
+                  api<SuggestItem[]>(
+                    "/listings/suggest?q=" + encodeURIComponent(val),
+                  )
+                    .then(setSuggests)
+                    .catch(() => {});
+                }}
+              />
+              <button aria-label="Search">
+                <ArrowRight />
+              </button>
+            </form>
+            {searchFocused &&
+              (suggests.length > 0 || recentSearches.length > 0) && (
+                <div className="suggest-menu panel">
+                  {suggests.length > 0 ? (
+                    suggests.map((s, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        className="suggest-item"
+                        onMouseDown={() => {
+                          if (s.kind === "item" && s.id) {
+                            go("item/" + s.id);
+                          } else {
+                            go("browse?city=" + encodeURIComponent(s.label));
+                          }
+                          setSuggests([]);
+                        }}
+                      >
+                        <span>{s.label}</span>
+                        <small>{s.kind === "city" ? "CITY" : "ITEM"}</small>
+                      </button>
+                    ))
+                  ) : (
+                    <>
+                      <small className="px-2">RECENT SEARCHES</small>
+                      {recentSearches.map((term) => (
+                        <button
+                          key={term}
+                          type="button"
+                          className="suggest-item"
+                          onMouseDown={() =>
+                            go("browse?q=" + encodeURIComponent(term))
+                          }
+                        >
+                          <span>
+                            <Clock size={13} className="inline mr-1" />
+                            {term}
+                          </span>
+                        </button>
+                      ))}
+                    </>
+                  )}
+                </div>
+              )}
+          </div>
+
           <nav>
             <Link to="saved">
               <Heart />
               Saved
             </Link>
             <Link to="inbox">
-              <MessageCircle />
-              Inbox
+              <span className="nav-icon-wrap">
+                <MessageCircle />
+                {unreadChats > 0 && (
+                  <span className="pill-count">{unreadChats}</span>
+                )}
+              </span>
+              <span>Inbox</span>
             </Link>
             <Link to="offers">
               <HandCoins />
@@ -330,6 +483,9 @@ export default function Market() {
               {me ? "Profile" : "Sign in"}
             </Link>
           </nav>
+
+          <NotificationBell />
+
           <Link to="new" style="btn">
             <Plus />
             Sell
@@ -347,9 +503,11 @@ export default function Market() {
       <main className="wrap" key={route + ":" + version}>
         {content}
       </main>
-    </Context.Provider>
+      <CompareBar />
+    </MarketContext.Provider>
   );
 }
+
 const icons = [
   LayoutGrid,
   Headphones,
@@ -361,6 +519,7 @@ const icons = [
   Car,
   WashingMachine,
 ];
+
 function Catalog({
   screen,
   params,
@@ -368,14 +527,20 @@ function Catalog({
   screen: string;
   params: URLSearchParams;
 }) {
-  const { cats } = useMarket();
+  const { cats, act } = useMarket();
   const scope = ["mine", "saved"].includes(screen) ? screen : "all";
   params.set("scope", scope);
   const { data, error } = useData<Page>("/listings?" + params);
   const [filter, set] = useState(
-    ["low", "high", "city"].some((k) => params.has(k)),
+    ["low", "high", "city", "condition", "sort", "negotiable", "state"].some(
+      (k) => params.has(k),
+    ),
   );
   const page = Number(params.get("page") || 1);
+  const selectedCatId = Number(params.get("category") || 0);
+  const selectedCatName = cats.find((c) => c.id === selectedCatId)?.name || "";
+  const subcats = SUBCATEGORIES[selectedCatName] || [];
+
   function change(changes: Record<string, string>) {
     const next = new URLSearchParams(params);
     next.delete("page");
@@ -386,6 +551,8 @@ function Catalog({
     go((screen || "browse") + "?" + next);
   }
   const q = params.get("q");
+  const mineStatus = params.get("status") || "";
+
   return (
     <>
       {!screen && (
@@ -398,13 +565,19 @@ function Catalog({
               Second lives.
             </h1>
             <p>Buy and sell pre-loved things in your city.</p>
-            <Link style="btn" to="browse">
-              Explore listings <ArrowRight />
-            </Link>
+            <div className="actions m-0">
+              <Link style="btn" to="browse">
+                Explore listings <ArrowRight />
+              </Link>
+              <Link style="btn ghost" to="new">
+                Post free ad
+              </Link>
+            </div>
           </div>
           <Landscape />
         </section>
       )}
+
       <div className="chips">
         {[{ id: 0, name: "All items" }, ...cats].map(({ id, name }) => {
           const Icon = icons[id] || LayoutGrid;
@@ -412,7 +585,9 @@ function Catalog({
             <button
               key={id}
               className={Number(params.get("category")) === id ? "" : "ghost"}
-              onClick={() => change({ category: id ? String(id) : "" })}
+              onClick={() =>
+                change({ category: id ? String(id) : "", subcategory: "" })
+              }
             >
               <Icon />
               {name}
@@ -420,6 +595,50 @@ function Catalog({
           );
         })}
       </div>
+
+      {subcats.length > 0 && (
+        <div className="chips subchips">
+          <button
+            className={!params.get("subcategory") ? "sm-btn" : "ghost sm-btn"}
+            onClick={() => change({ subcategory: "" })}
+          >
+            All {selectedCatName}
+          </button>
+          {subcats.map((s) => (
+            <button
+              key={s}
+              className={
+                params.get("subcategory") === s ? "sm-btn" : "ghost sm-btn"
+              }
+              onClick={() => change({ subcategory: s })}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {screen === "mine" && (
+        <div className="chips">
+          {[
+            ["", "All"],
+            ["AVAILABLE", "Active"],
+            ["DRAFT", "Drafts"],
+            ["RESERVED", "Reserved"],
+            ["SOLD", "Sold"],
+            ["INACTIVE", "Inactive"],
+          ].map(([st, label]) => (
+            <button
+              key={st}
+              className={mineStatus === st ? "sm-btn" : "ghost sm-btn"}
+              onClick={() => change({ status: st })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="line">
         <h2>
           {screen === "mine"
@@ -432,15 +651,28 @@ function Catalog({
                   ? "Browse listings"
                   : "Fresh finds"}
         </h2>
-        <button
-          className="ghost"
-          aria-expanded={filter}
-          onClick={() => set(!filter)}
-        >
-          <SlidersHorizontal />
-          Filters
-        </button>
+        <div className="actions m-0">
+          <select
+            aria-label="Sort listings"
+            className="sort-select"
+            value={params.get("sort") || "newest"}
+            onChange={(e) => change({ sort: e.target.value })}
+          >
+            <option value="newest">Newest first</option>
+            <option value="price_asc">Price: Low to High</option>
+            <option value="price_desc">Price: High to Low</option>
+          </select>
+          <button
+            className="ghost"
+            aria-expanded={filter}
+            onClick={() => set(!filter)}
+          >
+            <SlidersHorizontal />
+            Filters
+          </button>
+        </div>
       </div>
+
       {filter && (
         <form
           className="filters panel"
@@ -463,21 +695,126 @@ function Catalog({
               />
             </label>
           ))}
+          <label>
+            Condition
+            <select name="condition" defaultValue={params.get("condition") || ""}>
+              <option value="">Any</option>
+              {["Like new", "Good", "Fair", "Poor"].map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Negotiable
+            <select
+              name="negotiable"
+              defaultValue={params.get("negotiable") || ""}
+            >
+              <option value="">Any</option>
+              <option value="true">Negotiable only</option>
+              <option value="false">Fixed price</option>
+            </select>
+          </label>
           <button>Apply</button>
           <Link to={screen || "browse"}>Clear</Link>
         </form>
       )}
+
       {!data ? (
-        <State error={error} />
+        error ? (
+          <State error={error} />
+        ) : (
+          <SkeletonGrid />
+        )
       ) : !data.items.length ? (
         <State empty="No items here yet. Try a different search or category." />
       ) : (
         <div className="cards">
           {data.items.map((item) => (
-            <Card item={item} key={item.id} />
+            <div key={item.id} className="card-wrap">
+              <Card item={item} showCompare={screen !== "saved"} />
+              {screen === "mine" && (
+                <div className="mine-actions">
+                  {item.status === "DRAFT" && (
+                    <button
+                      type="button"
+                      className="sm-btn"
+                      onClick={() =>
+                        act(
+                          () =>
+                            api(`/listings/${item.id}/status`, {
+                              action: "publish",
+                            }),
+                          "Listing published",
+                          "mine",
+                        )
+                      }
+                    >
+                      Publish
+                    </button>
+                  )}
+                  {item.status === "AVAILABLE" && (
+                    <button
+                      type="button"
+                      className="ghost sm-btn"
+                      onClick={() =>
+                        act(
+                          () =>
+                            api(`/listings/${item.id}/status`, {
+                              action: "deactivate",
+                            }),
+                          "Listing deactivated",
+                          "mine",
+                        )
+                      }
+                    >
+                      Deactivate
+                    </button>
+                  )}
+                  {(item.status === "INACTIVE" ||
+                    item.status === "EXPIRED") && (
+                    <button
+                      type="button"
+                      className="sm-btn"
+                      onClick={() =>
+                        act(
+                          () =>
+                            api(`/listings/${item.id}/status`, {
+                              action: "activate",
+                            }),
+                          "Listing activated",
+                          "mine",
+                        )
+                      }
+                    >
+                      Activate
+                    </button>
+                  )}
+                  {item.status === "SOLD" && (
+                    <button
+                      type="button"
+                      className="ghost sm-btn"
+                      onClick={() =>
+                        act(
+                          () =>
+                            api(`/listings/${item.id}/status`, {
+                              action: "relist",
+                            }),
+                          "Listing relisted",
+                          "mine",
+                        )
+                      }
+                    >
+                      Relist
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
           ))}
         </div>
       )}
+
       <div className="pager">
         {page > 1 && (
           <button onClick={() => change({ page: String(page - 1) })}>
@@ -494,6 +831,7 @@ function Catalog({
     </>
   );
 }
+
 function Landscape() {
   return (
     <svg aria-hidden="true" viewBox="0 0 510 270" className="scene">
@@ -537,80 +875,87 @@ function Landscape() {
     </svg>
   );
 }
-function Save({ id }: { id: number }) {
-  const { save, saved } = useMarket();
-  return (
-    <button
-      className="like"
-      aria-label={
-        saved.includes(id) ? "Remove from favourites" : "Save to favourites"
-      }
-      onClick={() => save(id)}
-    >
-      <Heart fill={saved.includes(id) ? "currentColor" : "none"} />
-    </button>
-  );
-}
-function Badge({ s }: { s: string }) {
-  return <span className={"badge " + s}>{s}</span>;
-}
-function Card({ item: x }: { item: Item }) {
-  return (
-    <article className="card">
-      <Link to={"item/" + x.id}>
-        <div className={x.synthetic ? "shot sample" : "shot"}>
-          <img src={base + "/images/" + x.photos[0]} alt={x.title} />
-          {x.status !== "AVAILABLE" && <Badge s={x.status} />}
-        </div>
-        <div className="caption">
-          <b>{money(x.price)}</b>
-          {x.demo_key && (
-            <span className="demo-tag">
-              Demo{x.synthetic ? " · AI photos" : ""}
-            </span>
-          )}
-          <h3>{x.title}</h3>
-          <p>
-            <MapPin size={14} />
-            {x.city} · {x.condition}
-          </p>
-        </div>
-      </Link>
-      <Save id={x.id} />
-    </article>
-  );
-}
 
-function Details({ id, edit = false }: { id: string; edit?: boolean }) {
+function Details({
+  id,
+  edit = false,
+  onView,
+}: {
+  id: string;
+  edit?: boolean;
+  onView?: (id: number) => void;
+}) {
   const { data: x, error } = useData<Item>("/listings/" + id);
+  const related = useData<Item[]>("/listings/" + id + "/related");
   const [index, pick] = useState(0);
+  const [zoom, setZoom] = useState(false);
   const { me, act } = useMarket();
+
+  const onViewRef = useRef(onView);
+  useEffect(() => {
+    onViewRef.current = onView;
+  });
+
+  useEffect(() => {
+    if (x && onViewRef.current) onViewRef.current(x.id);
+  }, [x]);
+
   if (!x) return <State error={error} />;
   if (edit)
-    return x.seller === me?.id && x.status === "AVAILABLE" ? (
+    return x.seller === me?.id &&
+      !["RESERVED", "SOLD"].includes(x.status) ? (
       <Editor item={x} />
     ) : (
       <State error="Only the seller can edit an available item." />
     );
+
   const path = "/listings/" + id;
+  const specEntries = x.specs ? Object.entries(x.specs) : [];
+
+  const shareListing = () => {
+    const url = location.href;
+    if (navigator.share) {
+      navigator.share({ title: x.title, url }).catch(() => {});
+    } else if (navigator.clipboard) {
+      navigator.clipboard.writeText(url);
+      act(async () => {}, "Listing link copied");
+    }
+  };
+
   return (
     <>
       <Link to="browse">← Browse listings</Link>
       <div className="detail">
         <section>
           <div className="large">
-            <img
-              alt={
-                x.title +
-                (x.synthetic
-                  ? index === 0
-                    ? " — demo overview"
-                    : " — demo detail"
-                  : "")
-              }
-              src={base + "/images/" + x.photos[index]}
-            />
+            {x.photos[index] ? (
+              <img
+                alt={
+                  x.title +
+                  (x.synthetic
+                    ? index === 0
+                      ? " — demo overview"
+                      : " — demo detail"
+                    : "")
+                }
+                src={base + "/images/" + x.photos[index]}
+                onClick={() => setZoom(true)}
+                style={{ cursor: "zoom-in" }}
+              />
+            ) : (
+              <div className="no-photo">No photo</div>
+            )}
             <Save id={x.id} />
+            {x.photos[index] && (
+              <button
+                type="button"
+                className="ghost zoom-btn"
+                aria-label="Zoom photo"
+                onClick={() => setZoom(true)}
+              >
+                <ZoomIn size={16} />
+              </button>
+            )}
           </div>
           <div className="thumbs">
             {x.photos.length > 1 &&
@@ -624,30 +969,119 @@ function Details({ id, edit = false }: { id: string; edit?: boolean }) {
                 </button>
               ))}
           </div>
+
+          {specEntries.length > 0 && (
+            <div className="panel mt-5">
+              <small>SPECIFICATIONS</small>
+              <div className="specs-grid mt-3">
+                {specEntries.map(([k, v]) => (
+                  <div key={k} className="spec-row">
+                    <span>{k}</span>
+                    <strong>{String(v)}</strong>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="panel mt-5 safety-box">
+            <small>
+              <ShieldCheck size={14} className="inline mr-1" />
+              SAFETY TIPS FOR BUYERS
+            </small>
+            <ul>
+              <li>Meet in a well-lit public place during daytime.</li>
+              <li>Inspect the item and test all functions before paying.</li>
+              <li>Never send advance deposits to unverified strangers.</li>
+            </ul>
+          </div>
         </section>
+
         <section className="panel">
-          <Badge s={x.status} />
+          <div className="line m-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <Badge s={x.status} />
+              {x.negotiable && <span className="neg-pill">Negotiable</span>}
+            </div>
+            <button
+              type="button"
+              className="ghost sm-btn"
+              aria-label="Share listing"
+              onClick={shareListing}
+            >
+              <Share2 size={15} /> Share
+            </button>
+          </div>
+
           {x.demo_key && (
             <div className="demo-info">
               Demo listing
               {x.synthetic ? " · AI-generated photos, not seller uploads." : ""}
             </div>
           )}
+
           <h1>{x.title}</h1>
           <h2>{money(x.price)}</h2>
           <p>
-            {x.kind} · {x.condition} · {x.city}
+            {x.kind}
+            {x.subcategory ? ` · ${x.subcategory}` : ""} · {x.condition} ·{" "}
+            {x.locality ? `${x.locality}, ` : ""}
+            {x.city}
+            {x.state ? `, ${x.state}` : ""}
           </p>
+
+          {(x.usage_age || x.defects) && (
+            <div className="disclosure-box">
+              {x.usage_age && (
+                <div>
+                  <Clock size={14} className="inline mr-1" />
+                  <strong>Usage / Age:</strong> {x.usage_age}
+                </div>
+              )}
+              {x.defects && (
+                <div>
+                  <AlertTriangle size={14} className="inline mr-1" />
+                  <strong>Disclosed defects:</strong> {x.defects}
+                </div>
+              )}
+            </div>
+          )}
+
           <p className="whitespace-pre-wrap">{x.description}</p>
+          {typeof x.views === "number" && (
+            <small>{x.views} views</small>
+          )}
           <hr />
-          <strong>Seller · {x.owner}</strong>
+
+          <div className="seller-card">
+            <div className="avatar-sm">
+              {x.owner_avatar ? (
+                <img src={base + "/avatars/" + x.owner_avatar} alt={x.owner} />
+              ) : (
+                x.owner.slice(0, 1).toUpperCase()
+              )}
+            </div>
+            <div>
+              <strong>
+                Seller · <Link to={"user/" + x.seller}>{x.owner}</Link>
+              </strong>
+              <p className="m-0 text-sm">
+                {x.owner_city ? `${x.owner_city} · ` : ""}
+                {x.owner_since ? `Member since ${shortDate(x.owner_since)}` : ""}
+                {typeof x.owner_active_count === "number"
+                  ? ` · ${x.owner_active_count} active`
+                  : ""}
+              </p>
+            </div>
+          </div>
+
           {!me ? (
             <Link to="login" style="btn mt-5">
               Sign in to contact seller
             </Link>
           ) : me.id === x.seller ? (
             <div className="actions">
-              {x.status === "AVAILABLE" && (
+              {!["RESERVED", "SOLD"].includes(x.status) && (
                 <Link to={"edit/" + id} style="btn ghost">
                   Edit listing
                 </Link>
@@ -672,7 +1106,7 @@ function Details({ id, edit = false }: { id: string; edit?: boolean }) {
                   Delete listing
                 </button>
               )}
-              {x.status !== "SOLD" && (
+              {x.status === "AVAILABLE" || x.status === "RESERVED" ? (
                 <button
                   onClick={() => {
                     if (
@@ -689,7 +1123,7 @@ function Details({ id, edit = false }: { id: string; edit?: boolean }) {
                 >
                   Mark sold
                 </button>
-              )}
+              ) : null}
             </div>
           ) : (
             <>
@@ -697,9 +1131,11 @@ function Details({ id, edit = false }: { id: string; edit?: boolean }) {
                 <form
                   className="mt-5"
                   onSubmit={(e) => {
-                    const amount = Number(values(e).get("amount"));
+                    const f = values(e);
+                    const amount = Number(f.get("amount"));
+                    const note = String(f.get("note") || "");
                     act(
-                      () => api(path + "/offers", { amount }),
+                      () => api(path + "/offers", { amount, note }),
                       "Offer sent",
                       "offers",
                     );
@@ -714,6 +1150,14 @@ function Details({ id, edit = false }: { id: string; edit?: boolean }) {
                       max="999999999"
                       placeholder="Your price"
                       name="amount"
+                    />
+                  </label>
+                  <label>
+                    Note to seller (optional)
+                    <input
+                      name="note"
+                      maxLength={300}
+                      placeholder="e.g. Can pick up this weekend"
                     />
                   </label>
                   <button>Make offer</button>
@@ -762,420 +1206,44 @@ function Details({ id, edit = false }: { id: string; edit?: boolean }) {
           )}
         </section>
       </div>
-    </>
-  );
-}
-function Editor({ item: x }: { item?: Item }) {
-  const { cats, act } = useMarket();
-  const [previews, set] = useState<string[]>([]);
-  useEffect(
-    () => () => previews.forEach((p) => URL.revokeObjectURL(p)),
-    [previews],
-  );
-  return (
-    <section className="panel narrow">
-      <h1>{x ? "Edit listing" : "Sell an item"}</h1>
-      <form
-        onSubmit={(e) => {
-          const f = values(e),
-            payload = new FormData();
-          for (const photo of f.getAll("photos"))
-            if (photo instanceof File && photo.size)
-              payload.append("photos", photo);
-          f.delete("photos");
-          payload.append(
-            "data",
-            JSON.stringify({
-              ...Object.fromEntries(f),
-              category: Number(f.get("category")),
-              price: Number(f.get("price")),
-            }),
-          );
-          act(async () => {
-            const res = await api<{ id: number }>(
-              x ? "/listings/" + x.id : "/listings",
-              payload,
-              x ? "PUT" : "POST",
-            );
-            go("item/" + res.id);
-          }, "Listing saved");
-        }}
-      >
-        <label>
-          Title
-          <input
-            name="title"
-            required
-            minLength={3}
-            maxLength={100}
-            defaultValue={x?.title}
-          />
-        </label>
-        <label>
-          Description
-          <textarea
-            name="description"
-            required
-            minLength={5}
-            maxLength={2000}
-            defaultValue={x?.description}
-          />
-        </label>
-        <div className="grid grid-cols-2 gap-4">
-          <label>
-            Category
-            <select name="category" defaultValue={x?.category}>
-              {cats.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Condition
-            <select name="condition" defaultValue={x?.condition}>
-              {["Like new", "Good", "Fair", "Poor"].map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <label>
-          City
-          <input
-            name="city"
-            required
-            minLength={2}
-            maxLength={60}
-            defaultValue={x?.city}
-          />
-        </label>
-        <label>
-          Price (₹)
-          <input
-            type="number"
-            name="price"
-            min="1"
-            max="999999999"
-            required
-            defaultValue={x?.price}
-          />
-        </label>
-        <label>
-          {x ? "Replace photos (optional)" : "Photos"}
-          <input
-            type="file"
-            name="photos"
-            accept="image/png,image/jpeg,image/webp"
-            multiple
-            required={!x}
-            onChange={(e) =>
-              set(
-                Array.from(e.target.files || [])
-                  .slice(0, 4)
-                  .map((f) => URL.createObjectURL(f)),
-              )
-            }
-          />
-        </label>
-        <span>Up to 4 still images · 5 MB each · 15 MB total</span>
-        <div className="thumbs">
-          {(previews.length
-            ? previews
-            : x?.photos.map((p) => base + "/images/" + p)
-          )?.map((p) => (
-            <img key={p} alt="Preview" src={p} />
-          ))}
-        </div>
-        <button>{x ? "Save changes" : "Publish listing"}</button>
-      </form>
-    </section>
-  );
-}
-function Offers({ seller }: { seller: boolean }) {
-  const { me, act } = useMarket();
-  const { data, error } = useData<Offer[]>("/offers");
-  const [incoming, set] = useState(seller);
-  const list = data?.filter((o) => (o.seller === me!.id) === incoming);
-  return (
-    <>
-      <h1>{seller ? "Seller dashboard" : "My offers"}</h1>
-      <div className="actions">
-        <Link style="btn ghost" to="mine">
-          My listings
-        </Link>
-        <Link to="new">+ Sell an item</Link>
-      </div>
-      <div className="chips">
-        {[true, false].map((v) => (
+
+      {me && me.id !== x.seller && x.status === "AVAILABLE" && (
+        <div className="mobile-cta-bar">
+          <strong>{money(x.price)}</strong>
           <button
-            key={String(v)}
-            className={incoming === v ? "" : "ghost"}
-            onClick={() => set(v)}
+            type="button"
+            className="sm-btn"
+            onClick={() =>
+              act(async () => {
+                const t = await api<{ id: number }>(path + "/chat", {});
+                go("inbox/" + t.id);
+              })
+            }
           >
-            {v ? "Incoming" : "Outgoing"} (
-            {data?.filter((o) => (o.seller === me!.id) === v).length || 0})
+            <MessageCircle size={16} /> Chat
           </button>
-        ))}
-      </div>
-      {list?.length ? (
-        list.map((o) => (
-          <section key={o.id} className="panel line">
-            <div>
-              <Badge s={o.status} />{" "}
-              {o.listing_status !== "AVAILABLE" && (
-                <Badge s={o.listing_status} />
-              )}
-              <h3>
-                {o.hidden ? (
-                  "Hidden listing"
-                ) : (
-                  <Link to={"item/" + o.listing}>{o.title}</Link>
-                )}
-              </h3>
-              {incoming ? o.bidder : "Your offer"} ·{" "}
-              <strong>{money(o.amount)}</strong>
-            </div>
-            {incoming && o.status === "PENDING" && !o.hidden && (
-              <div className="actions">
-                {["Accept", "Reject"].map((d) => (
-                  <button
-                    className={d === "Reject" ? "ghost" : ""}
-                    key={d}
-                    onClick={() => {
-                      if (
-                        confirm(
-                          d +
-                            " this offer?" +
-                            (d === "Accept"
-                              ? " All other pending offers will close."
-                              : ""),
-                        )
-                      )
-                        act(
-                          () =>
-                            api("/offers/" + o.id + "/" + d.toLowerCase(), {}),
-                          "Decision saved",
-                          "seller",
-                        );
-                    }}
-                  >
-                    {d}
-                  </button>
-                ))}
-              </div>
-            )}
-          </section>
-        ))
-      ) : (
-        <State error={error} empty={data ? "No offers here yet." : undefined} />
-      )}
-    </>
-  );
-}
-function Inbox({ id }: { id: number }) {
-  const { data, error } = useData<Chat[]>("/chats");
-  const current = data?.find((t) => t.id === id);
-  const [preview, setPreview] = useState("");
-  return (
-    <>
-      <h1>Inbox</h1>
-      {!data?.length ? (
-        <State
-          error={error}
-          empty={data ? "Message a seller to start a conversation." : undefined}
-        />
-      ) : (
-        <div className="inbox">
-          <aside>
-            {data.map((t) => (
-              <Link
-                style={"panel " + (t === current ? "chosen" : "")}
-                key={t.id}
-                to={"inbox/" + t.id}
-              >
-                <strong>
-                  {t.name} · {t.title}
-                </strong>
-                <p className="truncate">
-                  {(t === current && preview) || t.last || "New conversation"}
-                </p>
-              </Link>
-            ))}
-          </aside>
-          {current ? (
-            <Thread chat={current} onPreview={setPreview} />
-          ) : (
-            <State empty="Select a conversation" />
-          )}
         </div>
       )}
-    </>
-  );
-}
-function Thread({
-  chat,
-  onPreview,
-}: {
-  chat: Chat;
-  onPreview: (text: string) => void;
-}) {
-  const { me, act } = useMarket();
-  const [messages, set] = useState<Message[]>([]),
-    [status, change] = useState("Connecting…");
-  const log = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    let done = false,
-      last = 0,
-      timer: ReturnType<typeof setTimeout>,
-      socket: WebSocket;
-    function offline() {
-      clearTimeout(timer);
-      change("Reconnecting… You are offline.");
-      if (socket) {
-        socket.onclose = null;
-        socket.close();
-      }
-    }
-    function connect() {
-      if (done) return;
-      if (!navigator.onLine) {
-        offline();
-        return;
-      }
-      if (socket && socket.readyState < WebSocket.CLOSING) return;
-      socket = new WebSocket(
-        base.replace(/^http/, "ws") + "/live/" + chat.id + "?after=" + last,
-      );
-      socket.onopen = () => change("Live");
-      socket.onmessage = (e) => {
-        const msg: Message = JSON.parse(e.data);
-        if (msg.id > last) {
-          last = msg.id;
-          onPreview(msg.body);
-          set((m) => [...m, msg]);
-        }
-      };
-      socket.onclose = () => {
-        if (!done) {
-          change("Reconnecting… Check your sign-in if this persists.");
-          api<User | null>("/session")
-            .then((account) => {
-              if (done) return;
-              if (account?.id !== me?.id)
-                window.dispatchEvent(new Event("session-expired"));
-              else timer = setTimeout(connect, 3000);
-            })
-            .catch(() => {
-              if (!done) timer = setTimeout(connect, 3000);
-            });
-        }
-      };
-    }
-    window.addEventListener("offline", offline);
-    window.addEventListener("online", connect);
-    connect();
-    return () => {
-      window.removeEventListener("offline", offline);
-      window.removeEventListener("online", connect);
-      done = true;
-      clearTimeout(timer);
-      socket?.close();
-    };
-  }, [chat.id, me?.id, onPreview]);
-  useEffect(() => {
-    if (log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [messages]);
-  return (
-    <section className="panel">
-      <h3>{chat.title}</h3>
-      {chat.listing_status !== "AVAILABLE" && <Badge s={chat.listing_status} />}
-      <small>
-        {chat.name} · {status}
-      </small>
-      <div className="log" ref={log} role="log">
-        {messages.map((m) => (
-          <div key={m.id} className={m.sender === me!.id ? "sent" : "received"}>
-            {m.body}
-            <time>
-              {new Date(m.created).toLocaleTimeString([], {
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
-            </time>
+
+      {related.data && related.data.length > 0 && (
+        <section className="mt-10">
+          <h2>Related items</h2>
+          <div className="cards mt-4">
+            {related.data.map((r) => (
+              <Card key={r.id} item={r} related />
+            ))}
           </div>
-        ))}
-      </div>
-      {chat.hidden ? (
-        "Read-only · listing hidden"
-      ) : (
-        <form
-          className="flex gap-2"
-          onSubmit={(e) => {
-            const form = e.currentTarget,
-              body = values(e).get("body");
-            act(async () => {
-              await api("/chats/" + chat.id, { body });
-              form.reset();
-            });
-          }}
-        >
-          <input
-            aria-label="Message"
-            placeholder="Write a message"
-            name="body"
-            required
-            maxLength={2000}
-          />
-          <button>Send</button>
-        </form>
+        </section>
       )}
-    </section>
-  );
-}
-function Reports() {
-  const { data, error } = useData<Report[]>("/reports");
-  const { act } = useMarket();
-  return (
-    <>
-      <h1>Moderate reports</h1>
-      {data?.length ? (
-        data.map((r) => (
-          <section className="panel line" key={r.id}>
-            <div>
-              <h3>
-                {r.hidden ? (
-                  r.title
-                ) : (
-                  <Link to={"item/" + r.listing}>{r.title}</Link>
-                )}
-              </h3>
-              {r.listing_status !== "AVAILABLE" && (
-                <Badge s={r.listing_status} />
-              )}
-              <p>{r.reason}</p>
-            </div>
-            {r.hidden ? (
-              <Badge s={r.deleted_at ? "DELETED" : "HIDDEN"} />
-            ) : (
-              <button
-                onClick={() => {
-                  if (confirm("Hide listing and close pending offers?"))
-                    act(
-                      () => api("/listings/" + r.listing + "/hide", {}),
-                      "Listing hidden",
-                      "reports",
-                    );
-                }}
-              >
-                Hide listing
-              </button>
-            )}
-          </section>
-        ))
-      ) : (
-        <State error={error} empty={data ? "No reports." : undefined} />
+
+      {zoom && x.photos[index] && (
+        <Lightbox
+          photos={x.photos}
+          index={index}
+          title={x.title}
+          onClose={() => setZoom(false)}
+          onPick={pick}
+        />
       )}
     </>
   );
