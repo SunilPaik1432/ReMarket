@@ -23,6 +23,7 @@ export type Offer = {
   title: string;
   amount: number;
   bidder: string;
+  listing_status: string;
   status: string;
   hidden: boolean;
 };
@@ -31,6 +32,7 @@ export type Chat = {
   title: string;
   name: string;
   last: string;
+  listing_status: string;
   hidden: boolean;
 };
 export type Message = {
@@ -44,6 +46,8 @@ export type Report = {
   listing: number;
   title: string;
   reason: string;
+  deleted_at: string | null;
+  listing_status: string;
   hidden: boolean;
 };
 export type Category = { id: number; name: string };
@@ -63,6 +67,8 @@ export async function api<T = boolean>(
     },
     body: form ? body : JSON.stringify(body),
   });
+  if (r.status === 401 && path !== "/login")
+    window.dispatchEvent(new Event("session-expired"));
   if (!r.ok)
     throw new Error(
       (await r.json().catch(() => null))?.detail ||

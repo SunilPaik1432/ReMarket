@@ -1,4 +1,4 @@
-﻿@import "tailwindcss";
+@import "tailwindcss";
 :root {
   --green: #11513e;
   --ink: #152f28;
@@ -400,7 +400,8 @@ summary {
 }
 .toast {
   position: fixed;
-  top: 14px;
+  pointer-events: none;
+  bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
   background: var(--green);
@@ -466,6 +467,9 @@ time {
   }
 }
 @media (max-width: 760px) {
+  .toast {
+    bottom: calc(76px + env(safe-area-inset-bottom));
+  }
   .bar {
     flex-wrap: wrap;
     justify-content: space-between;

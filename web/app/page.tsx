@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import {
   createContext,
   useContext,
@@ -104,14 +104,25 @@ export default function Market() {
     }
     sync();
     window.addEventListener("hashchange", sync);
-    api<User>("/me")
+    function expired() {
+      setMe(null);
+      setSaved([]);
+      setFeedback({ text: "Session expired. Sign in again.", bad: true });
+      go("login");
+    }
+    window.addEventListener("session-expired", expired);
+    api<User | null>("/session")
       .then(async (u) => {
+        if (!u) return;
         setMe(u);
         setSaved(await api<number[]>("/favourites"));
       })
       .catch(() => {})
       .finally(() => setReady(true));
-    return () => window.removeEventListener("hashchange", sync);
+    return () => {
+      window.removeEventListener("hashchange", sync);
+      window.removeEventListener("session-expired", expired);
+    };
   }, []);
   useEffect(() => {
     if (feedback.text) {
@@ -198,6 +209,9 @@ export default function Market() {
             <input
               name="password"
               type="password"
+              autoComplete={
+                screen === "register" ? "new-password" : "current-password"
+              }
               minLength={10}
               maxLength={128}
               placeholder="10 or more characters"
@@ -276,7 +290,12 @@ export default function Market() {
             key={route}
             onSubmit={(e) => {
               const f = values(e);
-              go("browse?q=" + encodeURIComponent(String(f.get("q"))));
+              const next = new URLSearchParams(
+                screen === "browse" ? query : "",
+              );
+              next.delete("page");
+              next.set("q", String(f.get("q")));
+              go("browse?" + next);
             }}
           >
             <Search />
@@ -601,6 +620,25 @@ function Details({ id, edit = false }: { id: string; edit?: boolean }) {
                 </Link>
               )}
               <Link to="seller">Review offers</Link>
+              {x.status !== "RESERVED" && (
+                <button
+                  className="ghost"
+                  onClick={() => {
+                    if (
+                      confirm(
+                        "Delete this listing and close pending offers? Private history will be retained. This cannot be undone.",
+                      )
+                    )
+                      act(
+                        () => api(path, undefined, "DELETE"),
+                        "Listing deleted",
+                        "mine",
+                      );
+                  }}
+                >
+                  Delete listing
+                </button>
+              )}
               {x.status !== "SOLD" && (
                 <button
                   onClick={() => {
@@ -852,7 +890,10 @@ function Offers({ seller }: { seller: boolean }) {
         list.map((o) => (
           <section key={o.id} className="panel line">
             <div>
-              <Badge s={o.status} />
+              <Badge s={o.status} />{" "}
+              {o.listing_status !== "AVAILABLE" && (
+                <Badge s={o.listing_status} />
+              )}
               <h3>
                 {o.hidden ? (
                   "Hidden listing"
@@ -903,6 +944,7 @@ function Offers({ seller }: { seller: boolean }) {
 function Inbox({ id }: { id: number }) {
   const { data, error } = useData<Chat[]>("/chats");
   const current = data?.find((t) => t.id === id);
+  const [preview, setPreview] = useState("");
   return (
     <>
       <h1>Inbox</h1>
@@ -923,12 +965,14 @@ function Inbox({ id }: { id: number }) {
                 <strong>
                   {t.name} · {t.title}
                 </strong>
-                <p className="truncate">{t.last || "New conversation"}</p>
+                <p className="truncate">
+                  {(t === current && preview) || t.last || "New conversation"}
+                </p>
               </Link>
             ))}
           </aside>
           {current ? (
-            <Thread chat={current} />
+            <Thread chat={current} onPreview={setPreview} />
           ) : (
             <State empty="Select a conversation" />
           )}
@@ -937,7 +981,13 @@ function Inbox({ id }: { id: number }) {
     </>
   );
 }
-function Thread({ chat }: { chat: Chat }) {
+function Thread({
+  chat,
+  onPreview,
+}: {
+  chat: Chat;
+  onPreview: (text: string) => void;
+}) {
   const { me, act } = useMarket();
   const [messages, set] = useState<Message[]>([]),
     [status, change] = useState("Connecting…");
@@ -947,7 +997,21 @@ function Thread({ chat }: { chat: Chat }) {
       last = 0,
       timer: ReturnType<typeof setTimeout>,
       socket: WebSocket;
+    function offline() {
+      clearTimeout(timer);
+      change("Reconnecting… You are offline.");
+      if (socket) {
+        socket.onclose = null;
+        socket.close();
+      }
+    }
     function connect() {
+      if (done) return;
+      if (!navigator.onLine) {
+        offline();
+        return;
+      }
+      if (socket && socket.readyState < WebSocket.CLOSING) return;
       socket = new WebSocket(
         base.replace(/^http/, "ws") + "/live/" + chat.id + "?after=" + last,
       );
@@ -956,29 +1020,44 @@ function Thread({ chat }: { chat: Chat }) {
         const msg: Message = JSON.parse(e.data);
         if (msg.id > last) {
           last = msg.id;
+          onPreview(msg.body);
           set((m) => [...m, msg]);
         }
       };
       socket.onclose = () => {
         if (!done) {
           change("Reconnecting… Check your sign-in if this persists.");
-          timer = setTimeout(connect, 3000);
+          api<User | null>("/session")
+            .then((account) => {
+              if (done) return;
+              if (account?.id !== me?.id)
+                window.dispatchEvent(new Event("session-expired"));
+              else timer = setTimeout(connect, 3000);
+            })
+            .catch(() => {
+              if (!done) timer = setTimeout(connect, 3000);
+            });
         }
       };
     }
+    window.addEventListener("offline", offline);
+    window.addEventListener("online", connect);
     connect();
     return () => {
+      window.removeEventListener("offline", offline);
+      window.removeEventListener("online", connect);
       done = true;
       clearTimeout(timer);
-      socket.close();
+      socket?.close();
     };
-  }, [chat.id]);
+  }, [chat.id, me?.id, onPreview]);
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
   }, [messages]);
   return (
     <section className="panel">
       <h3>{chat.title}</h3>
+      {chat.listing_status !== "AVAILABLE" && <Badge s={chat.listing_status} />}
       <small>
         {chat.name} · {status}
       </small>
@@ -1039,10 +1118,13 @@ function Reports() {
                   <Link to={"item/" + r.listing}>{r.title}</Link>
                 )}
               </h3>
+              {r.listing_status !== "AVAILABLE" && (
+                <Badge s={r.listing_status} />
+              )}
               <p>{r.reason}</p>
             </div>
             {r.hidden ? (
-              <Badge s="HIDDEN" />
+              <Badge s={r.deleted_at ? "DELETED" : "HIDDEN"} />
             ) : (
               <button
                 onClick={() => {
