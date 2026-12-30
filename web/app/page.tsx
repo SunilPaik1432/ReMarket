@@ -287,7 +287,7 @@ export default function Market() {
           </Link>
           <form
             className="search"
-            key={route}
+            key={screen + ":" + (params.get("q") || "")}
             onSubmit={(e) => {
               const f = values(e);
               const next = new URLSearchParams(

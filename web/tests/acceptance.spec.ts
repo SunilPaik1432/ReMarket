@@ -97,6 +97,8 @@ test("multi-image gallery, search within filters, owner deletion and direct link
   await button(p, "Apply").click();
   await expect(p).toHaveURL(/high=4250/);
   await p.getByLabel("Search listings").fill(title);
+  await expect(p.locator("article").filter({ hasText: title })).toBeVisible();
+  await expect(p.getByLabel("Search listings")).toHaveValue(title);
   await p.getByLabel("Search listings").press("Enter");
   await expect(p).toHaveURL(/q=Birch/);
   await expect(p.getByLabel("City")).toHaveValue("Kochi");
