@@ -36,6 +36,26 @@ CITIES = [
     "Ahmedabad",
     "Chennai",
 ]
+CITY_META = {
+    "Bengaluru": ("Karnataka", "Indiranagar"),
+    "Mumbai": ("Maharashtra", "Bandra West"),
+    "Pune": ("Maharashtra", "Kothrud"),
+    "Delhi": ("Delhi", "Saket"),
+    "Hyderabad": ("Telangana", "Madhapur"),
+    "Kochi": ("Kerala", "Kakkanad"),
+    "Ahmedabad": ("Gujarat", "Navrangpura"),
+    "Chennai": ("Tamil Nadu", "Adyar"),
+}
+SUBCATS = {
+    "Electronics": "Gadgets & Audio",
+    "Furniture": "Home Furniture",
+    "Outdoors": "Sports & Outdoors",
+    "Home": "Home & Decor",
+    "Music": "Musical Instruments",
+    "Accessories": "Bags & Watches",
+    "Vehicles": "Two-Wheelers",
+    "Appliances": "Kitchen & Home",
+}
 
 
 def account(c, role, name):
@@ -100,9 +120,87 @@ def add_photos(c, key, listing, created):
         )
 
 
+def enrich_demo(c):
+    demo_rows = rows(
+        c,
+        """SELECT l.id, l.demo_key, l.city, l.condition, l.title, l.description, k.name AS kind
+        FROM listings l JOIN categories k ON k.id=l.category
+        WHERE l.demo_key IS NOT NULL AND l.state=''""",
+    )
+    for r in demo_rows:
+        st, loc = CITY_META.get(r["city"], ("India", "Central"))
+        sub = SUBCATS.get(r["kind"], r["kind"])
+        tl = r["title"].lower()
+        if "phone" in tl:
+            sub = "Smartphones"
+        elif "laptop" in tl or "macbook" in tl:
+            sub = "Laptops"
+        elif "camera" in tl:
+            sub = "Cameras & Lenses"
+        elif "headphone" in tl:
+            sub = "Audio & Headphones"
+        elif "guitar" in tl or "ukulele" in tl:
+            sub = "String Instruments"
+        elif "sofa" in tl or "chair" in tl:
+            sub = "Seating"
+        elif "desk" in tl or "stool" in tl:
+            sub = "Tables & Desks"
+        elif "bike" in tl or "cycle" in tl:
+            sub = "Bicycles"
+        elif "scooter" in tl:
+            sub = "Scooters"
+        age = {
+            "Like new": "Under 1 year",
+            "Good": "1 to 3 years",
+            "Fair": "3 to 5 years",
+            "Poor": "4+ years",
+        }.get(r["condition"], "1 to 3 years")
+        defects = (
+            "None disclosed; light handling only"
+            if r["condition"] == "Like new"
+            else "Normal cosmetic wear as described"
+            if r["condition"] == "Good"
+            else "Visible wear / minor defects noted in description"
+        )
+        specs = json.dumps(
+            {
+                "Condition": r["condition"],
+                "Usage": age,
+                "Origin": "Synthetic demo item",
+                "Warranty": "No active warranty",
+            }
+        )
+        run(
+            c,
+            """UPDATE listings
+            SET state=:st, locality=:loc, subcategory=:sub, usage_age=:age, defects=:defects, specs=CAST(:sp AS jsonb)
+            WHERE id=:id""",
+            st=st,
+            loc=loc,
+            sub=sub,
+            age=age,
+            defects=defects,
+            sp=specs,
+            id=r["id"],
+        )
+    for idx, (role, _) in enumerate(ACCOUNTS[3:]):
+        city = CITIES[idx % len(CITIES)]
+        st, _ = CITY_META[city]
+        run(
+            c,
+            """UPDATE users
+            SET city=:city, state=:st, bio='Verified local demo seller on ReMarket.'
+            WHERE email=:e AND city=''""",
+            city=city,
+            st=st,
+            e=role + "@remarket.example.com",
+        )
+
+
 def populate(c, created):
     run(c, "SELECT pg_advisory_xact_lock(71234)")
     if run(c, "SELECT 1 FROM listings WHERE demo_key IS NOT NULL LIMIT 1").first():
+        enrich_demo(c)
         return
     fresh = not run(c, "SELECT 1 FROM users LIMIT 1").first()
     legacy = {} if fresh else legacy_items(c)
@@ -170,6 +268,7 @@ def populate(c, created):
             )["id"]
         ids[key] = i
         add_photos(c, key, i, created)
+    enrich_demo(c)
     if fresh:
         sample_activity(c, ids, users)
 

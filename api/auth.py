@@ -127,15 +127,21 @@ def digest(token):
 
 def identify(token):
     with engine.connect() as c:
-        return (
+        row = (
             run(
                 c,
-                "SELECT id,name,email,admin FROM users JOIN sessions ON uid=id WHERE digest=:d AND expires>now()",
+                """SELECT id,name,email,admin,bio,city,state,avatar,privacy_hide_city,suspended,created_at
+                FROM users JOIN sessions ON uid=id WHERE digest=:d AND expires>now()""",
                 d=digest(token),
             )
             .mappings()
             .first()
         )
+        if not row or row["suspended"]:
+            return None
+        d = dict(row)
+        d.pop("suspended", None)
+        return d
 
 
 def user(req: Request):
@@ -168,7 +174,8 @@ def register(data: Register, r: Response):
     with engine.begin() as c:
         u = one(
             c,
-            "INSERT INTO users(name,email,password) VALUES(:n,:e,:p) RETURNING id,name,email,admin",
+            """INSERT INTO users(name,email,password) VALUES(:n,:e,:p)
+            RETURNING id,name,email,admin,bio,city,state,avatar,privacy_hide_city,created_at""",
             n=data.name,
             e=data.email.lower(),
             p=ph.hash(data.password),
@@ -191,6 +198,11 @@ def login(data: Login, r: Response):
             raise HTTPException(401, "Check your email and password")
         if not u:
             raise HTTPException(401, "Check your email and password")
+        if u.get("suspended"):
+            reason = u.get("suspended_reason") or "Contact administrator"
+            raise HTTPException(403, f"Account suspended: {reason}")
+        u.pop("suspended", None)
+        u.pop("suspended_reason", None)
         return session(c, r, u)
 
 

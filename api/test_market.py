@@ -557,3 +557,230 @@ def test_simultaneous_buyers(people, listing):
     with ThreadPoolExecutor(2) as pool:
         assert list(pool.map(submit, ["buyer", "buyer2"])) == [200, 200]
     assert states(listing) == ["PENDING", "PENDING"]
+
+
+def test_profile_avatar_and_public_seller(people, listing):
+    seller, buyer = people["seller"], people["buyer"]
+    sid = seller.get("/me").json()["id"]
+    upd = seller.put(
+        "/me",
+        json={
+            "name": "Mira Updated",
+            "bio": "Trusted camera seller",
+            "city": "Bengaluru",
+            "state": "Karnataka",
+            "privacy_hide_city": True,
+        },
+    )
+    assert upd.status_code == 200 and upd.json()["name"] == "Mira Updated"
+    av = seller.post("/me/avatar", files={"avatar": ("av.jpg", image, "image/jpeg")})
+    assert av.status_code == 200 and av.json()["avatar"]
+    assert buyer.get("/avatars/" + av.json()["avatar"]).status_code == 200
+    assert buyer.get("/avatars/invalid.jpg").status_code == 404
+    pub = buyer.get(f"/users/{sid}").json()
+    assert pub["user"]["city"] == ""
+    assert pub["stats"]["active_count"] >= 1
+
+
+def test_user_blocking_and_reporting(people, listing, thread):
+    seller, buyer = people["seller"], people["buyer"]
+    sid = seller.get("/me").json()["id"]
+    assert seller.post(f"/users/{sid}/block").status_code == 422
+    assert (
+        seller.post(f"/users/{sid}/report", json={"reason": "Self"}).status_code == 422
+    )
+    assert buyer.post(f"/users/{sid}/block").is_success
+    assert len(buyer.get("/blocks").json()) == 1
+    lid = int(listing.split("/")[-1])
+    assert all(x["id"] != lid for x in buyer.get("/listings").json()["items"])
+    assert bid(buyer, listing).status_code == 403
+    assert buyer.post(listing + "/chat").status_code == 403
+    assert buyer.post("/chats/" + thread, json={"body": "hi"}).status_code == 403
+    assert buyer.delete(f"/users/{sid}/block").is_success
+    assert buyer.post(
+        f"/users/{sid}/report", json={"reason": "Suspicious behaviour"}
+    ).is_success
+
+
+def test_drafts_reordering_and_lifecycle(people):
+    seller, buyer = people["seller"], people["buyer"]
+    draft_payload = json.dumps(
+        {
+            "title": "Draft Tripod",
+            "description": "Aluminium tripod in good shape",
+            "category": 1,
+            "condition": "Good",
+            "city": "Pune",
+            "state": "Maharashtra",
+            "locality": "Kothrud",
+            "price": 1500,
+            "negotiable": False,
+            "usage_age": "1 year",
+            "defects": "None",
+            "specs": {"Brand": "Manfrotto"},
+            "status": "DRAFT",
+        }
+    )
+    res = seller.post("/listings", data={"data": draft_payload})
+    assert res.status_code == 200
+    did = res.json()["id"]
+    assert buyer.get(f"/listings/{did}").status_code == 404
+    assert seller.get(f"/listings/{did}").status_code == 200
+    assert (
+        seller.post(f"/listings/{did}/status", json={"action": "publish"}).status_code
+        == 422
+    )
+    pub_payload = json.dumps(
+        {
+            "title": "Published Tripod",
+            "description": "Aluminium tripod with bag",
+            "category": 1,
+            "condition": "Good",
+            "city": "Pune",
+            "price": 1600,
+            "status": "AVAILABLE",
+        }
+    )
+    assert seller.put(
+        f"/listings/{did}",
+        data={"data": pub_payload},
+        files=[
+            ("photos", ("a.jpg", image, "image/jpeg")),
+            ("photos", ("b.jpg", image, "image/jpeg")),
+        ],
+    ).is_success
+    photos = seller.get(f"/listings/{did}").json()["photos"]
+    assert len(photos) == 2
+    reorder_payload = json.dumps(
+        {
+            "title": "Published Tripod",
+            "description": "Aluminium tripod with bag",
+            "category": 1,
+            "condition": "Good",
+            "city": "Pune",
+            "price": 1600,
+            "status": "AVAILABLE",
+            "keep_photos": [photos[1], photos[0]],
+        }
+    )
+    assert seller.put(f"/listings/{did}", data={"data": reorder_payload}).is_success
+    assert seller.get(f"/listings/{did}").json()["photos"] == [photos[1], photos[0]]
+    assert seller.post(
+        f"/listings/{did}/status", json={"action": "deactivate"}
+    ).is_success
+    assert buyer.get(f"/listings/{did}").status_code == 404
+    assert seller.post(
+        f"/listings/{did}/status", json={"action": "activate"}
+    ).is_success
+    assert seller.post(f"/listings/{did}/status", json={"action": "renew"}).is_success
+    assert seller.post(f"/listings/{did}/sold").is_success
+    assert seller.post(f"/listings/{did}/status", json={"action": "relist"}).is_success
+    assert seller.get(f"/listings/{did}").json()["status"] == "AVAILABLE"
+
+
+def test_search_suggest_related_and_analytics(people, listing):
+    seller, buyer = people["seller"], people["buyer"]
+    assert buyer.get("/listings/suggest?q=x").json() == []
+    assert len(buyer.get("/listings/suggest?q=Camera").json()) >= 1
+    assert isinstance(buyer.get(listing + "/related").json(), list)
+    asc = buyer.get("/listings?sort=price_asc").json()["items"]
+    assert [x["price"] for x in asc] == sorted(x["price"] for x in asc)
+    desc = buyer.get("/listings?sort=price_desc").json()["items"]
+    assert [x["price"] for x in desc] == sorted(
+        (x["price"] for x in desc), reverse=True
+    )
+    analytics = seller.get("/listings/analytics").json()
+    assert analytics["summary"]["active"] >= 1
+
+
+def test_counteroffer_withdraw_and_history(people, listing):
+    seller, buyer, buyer2 = people["seller"], people["buyer"], people["buyer2"]
+    oid = offer(buyer, listing)
+    assert buyer.post(oid + "/counter", json={"amount": 750}).status_code == 403
+    assert seller.post(
+        oid + "/counter", json={"amount": 750, "note": "Meet halfway"}
+    ).is_success
+    assert seller.post(oid + "/counter", json={"amount": 760}).status_code == 409
+    assert buyer.post(oid + "/accept").is_success
+    hist = buyer.get(oid + "/history").json()
+    assert [e["event_type"] for e in hist] == ["CREATED", "COUNTERED", "ACCEPTED"]
+    assert buyer2.get(oid + "/history").status_code == 403
+
+    # Test withdrawal on a fresh listing
+    l2 = "/listings/" + str(publish(seller).json()["id"])
+    oid2 = offer(buyer, l2)
+    assert seller.post(oid2 + "/withdraw").status_code == 403
+    assert buyer.post(oid2 + "/withdraw").is_success
+    assert buyer.post(oid2 + "/withdraw").status_code == 409
+
+
+def test_unread_read_receipts_and_notifications(people, listing, thread):
+    seller, buyer = people["seller"], people["buyer"]
+    before = seller.get("/chats/unread").json()["unread"]
+    assert buyer.post("/chats/" + thread, json={"body": "Is it available?"}).is_success
+    assert seller.get("/chats/unread").json()["unread"] == before + 1
+    assert seller.get("/notifications").json()["unread"] >= 1
+    assert seller.get("/chats/" + thread).is_success
+    assert seller.post("/chats/" + thread + "/read").is_success
+    assert seller.get("/chats/unread").json()["unread"] == before
+    assert seller.post("/notifications/read").is_success
+    assert seller.get("/notifications").json()["unread"] == 0
+
+
+def test_admin_console_suspension_and_audit(people, listing):
+    admin, seller, buyer, buyer2 = (
+        people["admin"],
+        people["seller"],
+        people["buyer"],
+        people["buyer2"],
+    )
+    sid = seller.get("/me").json()["id"]
+    aid = admin.get("/me").json()["id"]
+    assert buyer.get("/admin/analytics").status_code == 403
+    assert admin.get("/admin/analytics").status_code == 200
+    assert len(admin.get("/admin/users").json()) >= 3
+    assert len(admin.get("/admin/listings").json()) >= 1
+    assert (
+        admin.post(f"/admin/users/{aid}/suspend", json={"reason": "no"}).status_code
+        == 422
+    )
+
+    # Report listing and dismiss, then report again / hide & unhide
+    assert buyer.post(listing + "/report", json={"reason": "Check item"}).is_success
+    rid = admin.get("/reports").json()[0]["id"]
+    assert admin.post(listing + "/hide").is_success
+    lid = listing.split("/")[-1]
+    assert admin.post(f"/admin/listings/{lid}/unhide").is_success
+    assert admin.post(f"/admin/listings/{lid}/unhide").status_code == 409
+    assert (
+        admin.post(
+            f"/admin/reports/{rid}/resolve",
+            json={"status": "DISMISSED", "note": "Already resolved"},
+        ).status_code
+        == 409
+    )
+
+    # User report + suspension + session invalidation
+    assert buyer2.post(
+        f"/users/{sid}/report", json={"reason": "Repeated spam"}
+    ).is_success
+    urid = admin.get("/admin/user-reports").json()[0]["id"]
+    assert admin.post(
+        f"/admin/user-reports/{urid}/resolve",
+        json={"status": "RESOLVED", "note": "Warning issued"},
+    ).is_success
+    assert admin.post(
+        f"/admin/users/{sid}/suspend", json={"reason": "Repeated spam"}
+    ).is_success
+    assert seller.get("/me").status_code == 401
+    assert (
+        client()
+        .post(
+            "/login",
+            json={"email": "seller@remarket.example.com", "password": password},
+        )
+        .status_code
+        == 403
+    )
+    assert admin.post(f"/admin/users/{sid}/unsuspend").is_success
+    assert len(admin.get("/admin/audit-logs").json()) >= 3
