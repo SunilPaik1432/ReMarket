@@ -41,6 +41,12 @@ def people(database):
             json={"email": name + "@remarket.example.com", "password": password},
         )
         assert r.status_code == 200, r.text
+        if name == "admin":
+            ar = c.post(
+                "/admin/login",
+                json={"email": name + "@remarket.example.com", "password": password},
+            )
+            assert ar.status_code == 200, ar.text
         result[name] = c
     return result
 
@@ -963,3 +969,114 @@ def test_security_edge_paths_and_smtp(people, listing, monkeypatch):
     assert admin.post(f"/admin/users/{sid}/suspend", json={"reason": "test"}).is_success
     assert buyer.get(f"/users/{sid}").status_code == 404
     assert admin.post(f"/admin/users/{sid}/unsuspend").is_success
+
+
+def test_admin_portal_auth_and_session_isolation(database):
+    lid = 1
+    anon = client()
+    assert anon.get("/admin/session").json() is None
+    for method, path in [
+        ("GET", "/reports"),
+        ("GET", "/admin/analytics"),
+        ("GET", "/admin/users"),
+        ("GET", "/admin/listings"),
+        ("GET", "/admin/user-reports"),
+        ("GET", "/admin/audit-logs"),
+        ("POST", f"/listings/{lid}/hide"),
+    ]:
+        assert anon.request(method, path).status_code == 401
+
+    # Normal user cannot log in via /admin/login and cannot access admin routes.
+    buyer = client()
+    assert (
+        buyer.post(
+            "/admin/login",
+            json={"email": "buyer@remarket.example.com", "password": password},
+        ).status_code
+        == 403
+    )
+    assert "admin_sid" not in buyer.cookies
+    assert (
+        buyer.post(
+            "/login",
+            json={"email": "buyer@remarket.example.com", "password": password},
+        ).status_code
+        == 200
+    )
+    assert buyer.get("/admin/session").json() is None
+    assert buyer.get("/reports").status_code == 403
+    assert buyer.get("/admin/analytics").status_code == 403
+    assert buyer.post(f"/listings/{lid}/hide").status_code == 403
+
+    # Copying a marketplace sid cookie into admin_sid does not grant admin access.
+    forged = client()
+    forged.cookies.set("admin_sid", buyer.cookies.get("sid", ""))
+    assert forged.get("/admin/session").json() is None
+    assert forged.get("/admin/analytics").status_code == 401
+
+    # Logging in via /login as admin does not grant admin_sid access.
+    market_only_admin = client()
+    assert (
+        market_only_admin.post(
+            "/login",
+            json={"email": "admin@remarket.example.com", "password": password},
+        ).status_code
+        == 200
+    )
+    assert market_only_admin.get("/admin/session").json() is None
+    assert market_only_admin.get("/admin/analytics").status_code == 403
+
+    # Logging in via /admin/login sets only admin_sid, not marketplace sid.
+    admin_only = client()
+    assert (
+        admin_only.post(
+            "/admin/login",
+            json={"email": "admin@remarket.example.com", "password": password},
+        ).status_code
+        == 200
+    )
+    assert admin_only.get("/session").json() is None
+    assert admin_only.get("/me").status_code == 401
+    assert (
+        admin_only.get("/admin/session").json()["email"] == "admin@remarket.example.com"
+    )
+    assert admin_only.get("/admin/analytics").status_code == 200
+
+    # Same browser/client holds isolated buyer marketplace session and admin session.
+    dual = client()
+    assert (
+        dual.post(
+            "/login",
+            json={"email": "buyer@remarket.example.com", "password": password},
+        ).status_code
+        == 200
+    )
+    assert (
+        dual.post(
+            "/admin/login",
+            json={"email": "admin@remarket.example.com", "password": password},
+        ).status_code
+        == 200
+    )
+    assert dual.get("/session").json()["email"] == "buyer@remarket.example.com"
+    assert dual.get("/admin/session").json()["email"] == "admin@remarket.example.com"
+    assert dual.get("/admin/analytics").status_code == 200
+
+    # Admin logout clears admin_sid while keeping buyer marketplace session intact.
+    assert dual.post("/admin/logout").status_code == 200
+    assert dual.get("/admin/session").json() is None
+    assert dual.get("/admin/analytics").status_code == 403
+    assert dual.get("/session").json()["email"] == "buyer@remarket.example.com"
+
+    # Marketplace logout clears sid while keeping admin_sid intact.
+    assert (
+        dual.post(
+            "/admin/login",
+            json={"email": "admin@remarket.example.com", "password": password},
+        ).status_code
+        == 200
+    )
+    assert dual.post("/logout").status_code == 200
+    assert dual.get("/session").json() is None
+    assert dual.get("/admin/session").json()["email"] == "admin@remarket.example.com"
+    assert dual.get("/admin/analytics").status_code == 200

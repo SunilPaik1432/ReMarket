@@ -1033,7 +1033,6 @@ export function ProfilePage({ onLogout }: { onLogout: () => void }) {
             ["offers", "My offers"],
             ["saved", "Favourites"],
             ["inbox", "Messages"],
-            ...(me.admin ? [["reports", "Moderate reports & Admin"]] : []),
           ].map(([a, b]) => (
             <Link key={a} to={a} style="shortcut-link">
               {b} →
@@ -1312,7 +1311,7 @@ export function AdminConsole() {
                   {r.hidden ? (
                     r.title
                   ) : (
-                    <Link to={"item/" + r.listing}>{r.title}</Link>
+                    <a href={"/#item/" + r.listing}>{r.title}</a>
                   )}
                 </h3>
                 <p className="m-0">{r.reason}</p>
@@ -1375,9 +1374,9 @@ export function AdminConsole() {
                 <Badge s={ur.status} />{" "}
                 {ur.suspended && <Badge s="HIDDEN" />}
                 <h3>
-                  <Link to={"user/" + ur.reported_user}>
+                  <a href={"/#user/" + ur.reported_user}>
                     {ur.reported_name}
-                  </Link>
+                  </a>
                 </h3>
                 <p className="m-0">{ur.reason}</p>
                 <small>Reported by {ur.reporter_name}</small>
@@ -1446,7 +1445,7 @@ export function AdminConsole() {
                   <tr key={u.id}>
                     <td>{u.id}</td>
                     <td>
-                      <Link to={"user/" + u.id}>{u.name}</Link>
+                      <a href={"/#user/" + u.id}>{u.name}</a>
                     </td>
                     <td>{u.email}</td>
                     <td>{u.listings_count}</td>
@@ -1526,7 +1525,7 @@ export function AdminConsole() {
                       {l.hidden ? (
                         l.title
                       ) : (
-                        <Link to={"item/" + l.id}>{l.title}</Link>
+                        <a href={"/#item/" + l.id}>{l.title}</a>
                       )}
                     </td>
                     <td>{l.owner}</td>

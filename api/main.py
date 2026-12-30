@@ -5,7 +5,7 @@ from pydantic import Field
 
 import chat  # noqa: F401
 import users  # noqa: F401
-from auth import Input, Me, app
+from auth import AdminMe, Input, Me, app
 from catalog import ID, lock
 from db import audit, engine, notify, one, rows, run
 from offers import close_pending
@@ -51,14 +51,8 @@ def delete_listing(i: ID, u=Me):
     return True
 
 
-def admin(u):
-    if not u["admin"]:
-        raise HTTPException(403, "Administrator required")
-
-
 @app.get("/reports")
-def reports(u=Me):
-    admin(u)
+def reports(u=AdminMe):
     with engine.connect() as c:
         return rows(
             c,
@@ -73,8 +67,7 @@ def reports(u=Me):
 
 
 @app.post("/listings/{i}/hide")
-def hide(i: ID, u=Me):
-    admin(u)
+def hide(i: ID, u=AdminMe):
     with engine.begin() as c:
         item = lock(c, i)
         one(c, "SELECT id FROM reports WHERE listing=:i", i=i)
@@ -99,8 +92,7 @@ def hide(i: ID, u=Me):
 
 
 @app.post("/admin/listings/{i}/unhide")
-def unhide(i: ID, u=Me):
-    admin(u)
+def unhide(i: ID, u=AdminMe):
     with engine.begin() as c:
         item = one(c, "SELECT * FROM listings WHERE id=:i FOR UPDATE", i=i)
         if item["deleted_at"]:
@@ -113,8 +105,7 @@ def unhide(i: ID, u=Me):
 
 
 @app.post("/admin/reports/{rid}/resolve")
-def resolve_report(rid: ID, data: ReportResolution, u=Me):
-    admin(u)
+def resolve_report(rid: ID, data: ReportResolution, u=AdminMe):
     with engine.begin() as c:
         rep = one(c, "SELECT * FROM reports WHERE id=:r FOR UPDATE", r=rid)
         if rep["status"] != "OPEN":
@@ -132,8 +123,7 @@ def resolve_report(rid: ID, data: ReportResolution, u=Me):
 
 
 @app.get("/admin/user-reports")
-def user_reports(u=Me):
-    admin(u)
+def user_reports(u=AdminMe):
     with engine.connect() as c:
         return rows(
             c,
@@ -146,8 +136,7 @@ def user_reports(u=Me):
 
 
 @app.post("/admin/user-reports/{rid}/resolve")
-def resolve_user_report(rid: ID, data: ReportResolution, u=Me):
-    admin(u)
+def resolve_user_report(rid: ID, data: ReportResolution, u=AdminMe):
     with engine.begin() as c:
         rep = one(c, "SELECT * FROM user_reports WHERE id=:r FOR UPDATE", r=rid)
         if rep["status"] != "OPEN":
@@ -165,8 +154,7 @@ def resolve_user_report(rid: ID, data: ReportResolution, u=Me):
 
 
 @app.get("/admin/users")
-def admin_users(q: str = Query("", max_length=100), u=Me):
-    admin(u)
+def admin_users(q: str = Query("", max_length=100), u=AdminMe):
     with engine.connect() as c:
         return rows(
             c,
@@ -181,8 +169,7 @@ def admin_users(q: str = Query("", max_length=100), u=Me):
 
 
 @app.post("/admin/users/{uid}/suspend")
-def suspend_user(uid: ID, data: ModerationNote, u=Me):
-    admin(u)
+def suspend_user(uid: ID, data: ModerationNote, u=AdminMe):
     if uid == u["id"]:
         raise HTTPException(422, "Cannot suspend your own account")
     with engine.begin() as c:
@@ -208,8 +195,7 @@ def suspend_user(uid: ID, data: ModerationNote, u=Me):
 
 
 @app.post("/admin/users/{uid}/unsuspend")
-def unsuspend_user(uid: ID, u=Me):
-    admin(u)
+def unsuspend_user(uid: ID, u=AdminMe):
     with engine.begin() as c:
         one(c, "SELECT id FROM users WHERE id=:id FOR UPDATE", id=uid)
         run(
@@ -225,9 +211,8 @@ def unsuspend_user(uid: ID, u=Me):
 def admin_listings(
     q: str = Query("", max_length=100),
     status: str = Query("", max_length=20),
-    u=Me,
+    u=AdminMe,
 ):
-    admin(u)
     with engine.connect() as c:
         return rows(
             c,
@@ -243,8 +228,7 @@ def admin_listings(
 
 
 @app.get("/admin/analytics")
-def admin_analytics(u=Me):
-    admin(u)
+def admin_analytics(u=AdminMe):
     with engine.connect() as c:
         totals = one(
             c,
@@ -271,8 +255,7 @@ def admin_analytics(u=Me):
 
 
 @app.get("/admin/audit-logs")
-def admin_audit_logs(u=Me):
-    admin(u)
+def admin_audit_logs(u=AdminMe):
     with engine.connect() as c:
         return rows(
             c,

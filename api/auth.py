@@ -102,6 +102,7 @@ async def guard(req: Request, call_next):
             if req.url.path
             in (
                 "/login",
+                "/admin/login",
                 "/register",
                 "/listings",
                 "/forgot-password",
@@ -200,7 +201,10 @@ def issue_token(c, uid: int, purpose: str, hours: int) -> str:
     return raw
 
 
-def identify(token):
+def identify(token, scope="market"):
+    if not token:
+        return None
+    key = f"admin:{token}" if scope == "admin" else token
     with engine.connect() as c:
         row = (
             run(
@@ -208,12 +212,14 @@ def identify(token):
                 """SELECT id,name,email,admin,bio,city,state,avatar,privacy_hide_city,
                 email_verified,suspended,created_at
                 FROM users JOIN sessions ON uid=id WHERE digest=:d AND expires>now()""",
-                d=digest(token),
+                d=digest(key),
             )
             .mappings()
             .first()
         )
         if not row or row["suspended"]:
+            return None
+        if scope == "admin" and not row["admin"]:
             return None
         d = dict(row)
         d.pop("suspended", None)
@@ -221,26 +227,43 @@ def identify(token):
 
 
 def user(req: Request):
-    u = identify(req.cookies.get("sid", ""))
+    u = identify(req.cookies.get("sid", ""), "market")
     if not u:
         raise HTTPException(401, "Sign in to continue")
     return dict(u)
 
 
+def admin_user(req: Request):
+    u = identify(req.cookies.get("admin_sid", ""), "admin")
+    if u:
+        return dict(u)
+    if identify(req.cookies.get("sid", ""), "market"):
+        raise HTTPException(403, "Administrator required")
+    raise HTTPException(401, "Admin sign in required")
+
+
 Me = Depends(user)
+AdminMe = Depends(admin_user)
 
 
-def session(c, r, u):
+def session(c, r, u, scope="market"):
     token = secrets.token_urlsafe(32)
+    key = f"admin:{token}" if scope == "admin" else token
+    cookie_name = "admin_sid" if scope == "admin" else "sid"
     run(c, "DELETE FROM sessions WHERE expires<=now()")
     run(
         c,
         "INSERT INTO sessions VALUES(:d,:id,now()+interval '12 hours')",
-        d=digest(token),
+        d=digest(key),
         id=u["id"],
     )
     r.set_cookie(
-        "sid", token, max_age=43200, httponly=True, secure=secure, samesite="lax"
+        cookie_name,
+        token,
+        max_age=43200,
+        httponly=True,
+        secure=secure,
+        samesite="lax",
     )
     return u
 
@@ -287,6 +310,31 @@ def login(data: Login, r: Response):
         u.pop("suspended", None)
         u.pop("suspended_reason", None)
         return session(c, r, u)
+
+
+@app.post("/admin/login")
+def admin_login(data: Login, r: Response):
+    with engine.begin() as c:
+        u = (
+            run(c, "SELECT * FROM users WHERE email=:e", e=data.email.lower())
+            .mappings()
+            .first()
+        )
+        u = dict(u) if u else {}
+        try:
+            ph.verify(u.pop("password", dummy_hash), data.password)
+        except VerifyMismatchError:
+            raise HTTPException(401, "Check your email and password")
+        if not u:
+            raise HTTPException(401, "Check your email and password")
+        if u.get("suspended"):
+            reason = u.get("suspended_reason") or "Contact administrator"
+            raise HTTPException(403, f"Account suspended: {reason}")
+        if not u.get("admin"):
+            raise HTTPException(403, "Administrator required")
+        u.pop("suspended", None)
+        u.pop("suspended_reason", None)
+        return session(c, r, u, "admin")
 
 
 @app.post("/forgot-password")
@@ -395,7 +443,13 @@ def resend_verification(req: Request, data: EmailInput | None = None):
 
 @app.get("/session")
 def current_session(req: Request):
-    account = identify(req.cookies.get("sid", ""))
+    account = identify(req.cookies.get("sid", ""), "market")
+    return dict(account) if account else None
+
+
+@app.get("/admin/session")
+def current_admin_session(req: Request):
+    account = identify(req.cookies.get("admin_sid", ""), "admin")
     return dict(account) if account else None
 
 
@@ -413,6 +467,20 @@ def logout(req: Request, r: Response):
             d=digest(req.cookies.get("sid", "")),
         )
     r.delete_cookie("sid", secure=secure, httponly=True)
+    return True
+
+
+@app.post("/admin/logout")
+def admin_logout(req: Request, r: Response):
+    tok = req.cookies.get("admin_sid", "")
+    if tok:
+        with engine.begin() as c:
+            run(
+                c,
+                "DELETE FROM sessions WHERE digest=:d",
+                d=digest(f"admin:{tok}"),
+            )
+    r.delete_cookie("admin_sid", secure=secure, httponly=True)
     return True
 
 

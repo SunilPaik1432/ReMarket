@@ -310,7 +310,7 @@ export async function api<T = boolean>(
     },
     body: form ? body : JSON.stringify(body),
   });
-  if (r.status === 401 && path !== "/login")
+  if (r.status === 401 && path !== "/login" && path !== "/admin/login")
     window.dispatchEvent(new Event("session-expired"));
   if (!r.ok)
     throw new Error(

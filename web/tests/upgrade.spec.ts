@@ -123,12 +123,37 @@ test("product details zoom, safety tips, comparison and admin console", async ({
   ).toBeVisible();
   await page.getByRole("button", { name: "Close comparison" }).click();
 
-  await login(page, "admin");
-  await page.goto("/#reports");
+  // Normal user cannot access /admin or sign in at /admin/login
+  await login(page, "buyer");
+  await page.goto("/admin");
+  await expect(page).toHaveURL(/\/admin\/login/);
+  await page.getByLabel("Admin email").fill("buyer@remarket.example.com");
+  await page.getByLabel("Password").fill("DemoMarket!42");
+  await page.getByRole("button", { name: "Sign in to admin" }).click();
+  await expect(page.getByText("Administrator required")).toBeVisible();
+
+  // Admin signs in at /admin/login while buyer remains signed in on marketplace
+  await page.getByLabel("Admin email").fill("admin@remarket.example.com");
+  await page.getByLabel("Password").fill("DemoMarket!42");
+  await page.getByRole("button", { name: "Sign in to admin" }).click();
+  await expect(page).toHaveURL(/\/admin$/);
   await page.getByRole("button", { name: "Analytics" }).click();
   await expect(page.getByText("Listings by category")).toBeVisible();
   await page.getByRole("button", { name: "Users" }).click();
   await expect(page.getByText("admin@remarket.example.com")).toBeVisible();
+
+  // Marketplace buyer session is still active in the same browser
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Profile" })).toBeVisible();
+  await page.getByRole("link", { name: "Profile" }).click();
+  await expect(page.getByText("buyer@remarket.example.com")).toBeVisible();
+
+  // Admin logout ends only admin session, preserving buyer marketplace session
+  await page.goto("/admin");
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/admin\/login/);
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Profile" })).toBeVisible();
 
   await page.goto("/#forgot-password");
   await page.getByLabel("Email").fill("buyer@remarket.example.com");

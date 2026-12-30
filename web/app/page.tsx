@@ -63,7 +63,6 @@ import {
   ProfilePage,
   PublicSellerPage,
   BuyerHub,
-  AdminConsole,
 } from "./dashboards";
 
 const values = (e: FormEvent<HTMLFormElement>) => {
@@ -405,8 +404,6 @@ export default function Market() {
       <BuyerHub recentIds={recentIds} recentSearches={recentSearches} />
     );
   else if (screen === "inbox") content = <Inbox id={Number(key)} />;
-  else if ((screen === "reports" || screen === "admin") && me.admin)
-    content = <AdminConsole />;
   else if (screen === "profile") content = <ProfilePage onLogout={logout} />;
   else content = <State error="Page unavailable" />;
 

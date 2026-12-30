@@ -135,8 +135,13 @@ test("buyer reports and administrator hides", async ({ page, browser }) => {
   await b.getByText("Submit report").click();
   await expect(b.getByText("Report submitted")).toBeVisible();
   const admin = await browser.newPage();
-  await login(admin, "admin");
-  await admin.goto("/#reports");
+  await admin.goto("/admin/login");
+  await admin.getByLabel("Admin email").fill("admin@remarket.example.com");
+  await admin.getByLabel("Password").fill("DemoMarket!42");
+  await admin.getByRole("button", { name: "Sign in to admin" }).click();
+  await expect(
+    admin.getByRole("heading", { name: /Moderate reports/ }),
+  ).toBeVisible();
   admin.on("dialog", (d) => d.accept());
   await admin
     .locator("section")
