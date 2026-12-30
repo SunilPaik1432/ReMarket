@@ -155,11 +155,6 @@ export function Card({
               </span>
             )}
           </div>
-          {x.demo_key && (
-            <span className="demo-tag">
-              Demo{x.synthetic ? " · AI photos" : ""}
-            </span>
-          )}
           <h3>{x.title}</h3>
           <p>
             <MapPin size={14} />

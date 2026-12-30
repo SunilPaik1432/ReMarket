@@ -7,6 +7,7 @@ async function login(page: Page, role: string) {
   await page.getByLabel("Password").fill("DemoMarket!42");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("link", { name: "Profile" })).toBeVisible();
+  await expect(page.getByText("Fresh finds", { exact: true })).toBeVisible();
 }
 
 test("draft saving, publish from mine, profile edit and buyer hub", async ({
@@ -74,6 +75,9 @@ test("counteroffer, history and withdrawal", async ({ page, browser }) => {
   await buyer.getByLabel("Offer amount").fill("2200");
   await buyer.getByRole("button", { name: "Make offer" }).click();
   await expect(buyer.getByRole("heading", { name: "My offers" })).toBeVisible();
+  await expect(buyer).toHaveURL(/#offers$/);
+  const bcard = buyer.locator("section").filter({ hasText: title });
+  await expect(bcard.getByText("PENDING", { exact: true })).toBeVisible();
 
   await page.goto("/#seller");
   const card = page.locator("section").filter({ hasText: title });
@@ -81,10 +85,10 @@ test("counteroffer, history and withdrawal", async ({ page, browser }) => {
   await card.getByLabel("Counter amount (₹)").fill("2600");
   await card.getByRole("button", { name: "Send counter" }).click();
   await expect(page.getByText("Counteroffer sent")).toBeVisible();
+  await expect(card.getByText("COUNTERED", { exact: true })).toBeVisible();
 
   await buyer.reload();
-  const bcard = buyer.locator("section").filter({ hasText: title });
-  await expect(bcard.getByText("COUNTERED")).toBeVisible();
+  await expect(bcard.getByText("COUNTERED", { exact: true })).toBeVisible();
   await bcard.getByRole("button", { name: "History" }).click();
   await expect(bcard.getByText("NEGOTIATION HISTORY")).toBeVisible();
   buyer.once("dialog", (d) => d.accept());
@@ -98,12 +102,18 @@ test("product details zoom, safety tips, comparison and admin console", async ({
 }) => {
   await page.goto("/#item/64");
   await expect(page.getByText("SPECIFICATIONS")).toBeVisible();
+  await expect(
+    page.getByText("Illustrative listing. Details and photographs are not actual seller submissions."),
+  ).toBeVisible();
+  await expect(page.getByText(/AI-generated photos|Demo listing/)).toHaveCount(0);
   await expect(page.getByText("HANDOVER & SAFE MEETUP GUIDE")).toBeVisible();
   await page.getByRole("button", { name: "Zoom photo" }).click();
   await expect(page.getByRole("dialog", { name: "Photo zoom" })).toBeVisible();
   await page.getByRole("button", { name: "Close zoom" }).click();
 
   await page.goto("/#browse");
+  await expect(page.locator("article").first()).toBeVisible();
+  await expect(page.locator("article").getByText(/Demo · AI photos/)).toHaveCount(0);
   const compareBtns = page.locator(".compare-btn");
   await compareBtns.nth(0).click();
   await compareBtns.nth(1).click();

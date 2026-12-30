@@ -276,21 +276,11 @@ p {
 .shot.sample {
   aspect-ratio: 1;
 }
-.demo-tag {
-  display: block;
+.listing-note {
   font-size: 12px;
   color: #4a6358;
-  line-height: 1.4;
-  margin-top: 4px;
-}
-.demo-info {
-  background: #eef4ec;
-  color: #244738;
-  font-size: 14px;
   line-height: 1.5;
-  border-radius: 8px;
-  padding: 10px 12px;
-  margin-top: 14px;
+  margin-top: 12px;
 }
 .shot img,
 .large img {

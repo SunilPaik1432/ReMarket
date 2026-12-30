@@ -167,7 +167,6 @@ def enrich_demo(c):
             {
                 "Condition": r["condition"],
                 "Usage": age,
-                "Origin": "Synthetic demo item",
                 "Warranty": "No active warranty",
             }
         )
@@ -187,16 +186,29 @@ def enrich_demo(c):
             lon=lon,
             id=r["id"],
         )
+    # Clean legacy seed-only presentation without changing users' own edits.
+    run(
+        c,
+        """UPDATE listings SET specs=specs-'Origin'
+        WHERE demo_key IS NOT NULL AND specs->>'Origin'='Synthetic demo item'""",
+    )
     for idx, (role, _) in enumerate(ACCOUNTS[3:]):
         city = CITIES[idx % len(CITIES)]
         st, _ = CITY_META[city]
         run(
             c,
             """UPDATE users
-            SET city=:city, state=:st, bio='Verified local demo seller on ReMarket.'
+            SET city=:city, state=:st,
+                bio=CASE WHEN bio='' THEN 'Interested in pre-owned items.' ELSE bio END
             WHERE email=:e AND city=''""",
             city=city,
             st=st,
+            e=role + "@remarket.example.com",
+        )
+        run(
+            c,
+            """UPDATE users SET bio='Interested in pre-owned items.'
+            WHERE email=:e AND bio='Verified local demo seller on ReMarket.'""",
             e=role + "@remarket.example.com",
         )
 

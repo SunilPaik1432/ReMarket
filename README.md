@@ -34,7 +34,7 @@ Use separate browser profiles for simultaneous sessions. Visit Sell to publish u
 
 The API runs Alembic before startup. In demo mode, `python seed.py` initializes an empty user table under an advisory lock with 64 listings across eight categories, eight sellers and eight cities. Additional sellers use seller3@remarket.example.com through seller8@remarket.example.com and the same demo password. Search for “scooter” and select Vehicles to try the filters. Open the maroon scooter and choose Photo 2 to inspect its condition.
 
-The catalogue in api/inventory.tsv is fictional. Prices, ownership, repairs and battery life are illustrative. Cards and detail pages identify demo items and synthetic images. Each pair includes an overview and a second view or close-up. See photos.txt for provenance.
+The catalogue in api/inventory.tsv is fictional. Prices, ownership, repairs and battery life are illustrative. Storefront cards use ordinary product presentation; detail pages disclose illustrative listings and imagery. No generated image is represented as an actual seller submission. Each pair includes an overview and a second view or close-up. See photos.txt for provenance.
 
 On an existing demo, Compose upgrades only original entries matching the original batch timestamp group, seller email, fields and photo digest in the legacy check. It keeps listing IDs, sale status and activity. Edited or hidden entries are skipped. Old files remain on disk. Once demo keys exist, rerunning skips the catalogue. A database with users and no recognized seed batch is left unseeded. For a fresh demo use another Compose project name and free ports. For example, in a separate PowerShell session run the following from the root.
 
@@ -133,3 +133,7 @@ To test on a phone on your private Wi-Fi (`192.168.1.6`) without exposing the ap
 OpenAI Codex assisted with architecture, implementation, test design, troubleshooting and documentation. OpenAI image generation produced the 128 synthetic demo views stored in api/photos. The illustration is original SVG. Interface icons are from Lucide.
 
 See VIDEO_SCRIPT.md, SUBMISSION_RESPONSE.md and SUBMISSION_CHECKLIST.md for reviewer preparation.
+
+### Cross-browser verification
+
+CI uses separate Chromium, Firefox and WebKit jobs with matching IPv4 loopback web and API origins. On Windows use a fresh isolated Compose project and consistently set WEB_ORIGIN, NEXT_PUBLIC_API and E2E_URL to the matching 127.0.0.1 ports before rebuilding the test web service. Do not reuse the same mutated database across browsers. The earlier Firefox and WebKit failures remain unverified until reruns complete; do not report them as passed based on configuration changes alone.

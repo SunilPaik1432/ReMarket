@@ -12,5 +12,6 @@ export default defineConfig({
     browserName,
     baseURL: process.env.E2E_URL || "http://localhost:3030",
     screenshot: "only-on-failure",
+    trace: "retain-on-failure",
   },
 });

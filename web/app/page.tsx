@@ -1060,14 +1060,7 @@ function Details({
           <div className="large">
             {x.photos[index] ? (
               <img
-                alt={
-                  x.title +
-                  (x.synthetic
-                    ? index === 0
-                      ? " — demo overview"
-                      : " — demo detail"
-                    : "")
-                }
+                alt={x.title + " — view " + (index + 1)}
                 src={base + "/images/" + x.photos[index]}
                 onClick={() => setZoom(true)}
                 style={{ cursor: "zoom-in" }}
@@ -1144,11 +1137,10 @@ function Details({
             </button>
           </div>
 
-          {x.demo_key && (
-            <div className="demo-info">
-              Demo listing
-              {x.synthetic ? " · AI-generated photos, not seller uploads." : ""}
-            </div>
+          {(x.demo_key !== null || x.synthetic) && (
+            <p className="listing-note">
+              Illustrative listing. Details and photographs are not actual seller submissions.
+            </p>
           )}
 
           <h1>{x.title}</h1>

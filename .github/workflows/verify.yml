@@ -6,6 +6,15 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    env:
+      WEB_ORIGIN: http://127.0.0.1:3030
+      NEXT_PUBLIC_API: http://127.0.0.1:8030
+      E2E_URL: http://127.0.0.1:3030
+      PW_BROWSER: ${{ matrix.browser }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -16,6 +25,7 @@ jobs:
       - name: Build production services and initialize PostgreSQL
         run: docker compose up --build -d --wait --wait-timeout 240
       - name: Run API quality checks and PostgreSQL tests
+        if: matrix.browser == 'chromium'
         run: |
           docker compose exec -T -e RUFF_CACHE_DIR=/tmp/ruff -e COVERAGE_FILE=/tmp/coverage api sh -ec 'ruff check . && ruff format --check . && pip check && python -m pytest -q --cov --cov-report=term-missing'
       - name: Validate browser client and journeys
@@ -24,7 +34,11 @@ jobs:
           npm ci
           npm run lint
           npm run check
-          npx playwright install --with-deps chromium --only-shell
+          if [ "$PW_BROWSER" = chromium ]; then
+            npx playwright install --with-deps chromium --only-shell
+          else
+            npx playwright install --with-deps "$PW_BROWSER"
+          fi
           npm test
       - if: failure()
         run: docker compose logs --tail 60
