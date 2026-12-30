@@ -101,10 +101,18 @@ test("multi-image gallery, search within filters, owner deletion and direct link
   await expect(p.getByLabel("Search listings")).toHaveValue(title);
   await p.getByLabel("Search listings").press("Enter");
   await expect(p).toHaveURL(/q=Birch/);
+  // Hash navigation precedes React replacing the previous filter form.
+  await expect(
+    p.getByRole("heading", { name: "Results for “" + title + "”" }),
+  ).toBeVisible();
   await expect(p.getByLabel("City")).toHaveValue("Kochi");
   await expect(p.getByLabel("Max ₹")).toHaveValue("4250");
   await expect(p.locator("article")).toHaveCount(1);
   await link(p, "Clear").click();
+  await expect(p).toHaveURL(/#browse$/);
+  await expect(
+    p.getByRole("heading", { name: "Browse listings" }),
+  ).toBeVisible();
   await expect(p.locator("article")).toHaveCount(12);
   await p.goto(url);
   p.once("dialog", (d) => d.dismiss());
