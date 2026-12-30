@@ -98,7 +98,7 @@ test("product details zoom, safety tips, comparison and admin console", async ({
 }) => {
   await page.goto("/#item/64");
   await expect(page.getByText("SPECIFICATIONS")).toBeVisible();
-  await expect(page.getByText("SAFETY TIPS FOR BUYERS")).toBeVisible();
+  await expect(page.getByText("HANDOVER & SAFE MEETUP GUIDE")).toBeVisible();
   await page.getByRole("button", { name: "Zoom photo" }).click();
   await expect(page.getByRole("dialog", { name: "Photo zoom" })).toBeVisible();
   await page.getByRole("button", { name: "Close zoom" }).click();
@@ -119,4 +119,9 @@ test("product details zoom, safety tips, comparison and admin console", async ({
   await expect(page.getByText("Listings by category")).toBeVisible();
   await page.getByRole("button", { name: "Users" }).click();
   await expect(page.getByText("admin@remarket.example.com")).toBeVisible();
+
+  await page.goto("/#forgot-password");
+  await page.getByLabel("Email").fill("buyer@remarket.example.com");
+  await page.getByRole("button", { name: "Send reset link" }).click();
+  await expect(page.getByText(/If an account exists/)).toBeVisible();
 });

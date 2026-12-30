@@ -31,7 +31,7 @@ def update_profile(data: ProfileUpdate, u=Me):
             """UPDATE users
             SET name=:n, bio=:b, city=:ci, state=:st, privacy_hide_city=:ph
             WHERE id=:id
-            RETURNING id,name,email,admin,bio,city,state,avatar,privacy_hide_city,created_at""",
+            RETURNING id,name,email,admin,bio,city,state,avatar,privacy_hide_city,email_verified,created_at""",
             id=u["id"],
             n=data.name,
             b=data.bio,
@@ -53,7 +53,7 @@ def upload_avatar(avatar: Annotated[UploadFile, File()], u=Me):
             row = one(
                 c,
                 """UPDATE users SET avatar=:a WHERE id=:id
-                RETURNING id,name,email,admin,bio,city,state,avatar,privacy_hide_city,created_at""",
+                RETURNING id,name,email,admin,bio,city,state,avatar,privacy_hide_city,email_verified,created_at""",
                 a=path.name,
                 id=u["id"],
             )

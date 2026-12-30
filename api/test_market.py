@@ -784,3 +784,70 @@ def test_admin_console_suspension_and_audit(people, listing):
     )
     assert admin.post(f"/admin/users/{sid}/unsuspend").is_success
     assert len(admin.get("/admin/audit-logs").json()) >= 3
+
+
+def test_password_recovery_and_email_verification(database, monkeypatch):
+    sent = []
+    import auth
+
+    monkeypatch.setattr(
+        auth, "send_mail", lambda to, subj, body: sent.append((to, subj, body))
+    )
+    c = client()
+    reg = c.post(
+        "/register",
+        json={
+            "email": "verify_me@example.com",
+            "name": "Verify User",
+            "password": password,
+        },
+    )
+    assert reg.status_code == 200 and reg.json()["email_verified"] is False
+    assert len(sent) == 1
+    verify_tok = sent[0][2].split("token=")[1].splitlines()[0]
+    assert c.post("/verify-email", json={"token": verify_tok}).is_success
+    assert c.get("/me").json()["email_verified"] is True
+    # Single-use token cannot be reused
+    assert c.post("/verify-email", json={"token": verify_tok}).status_code == 400
+
+    # Forgot password (same response for unknown and known emails)
+    unknown = c.post("/forgot-password", json={"email": "nobody@example.com"})
+    known = c.post("/forgot-password", json={"email": "verify_me@example.com"})
+    assert unknown.status_code == 200 and known.status_code == 200
+    assert unknown.json() == known.json()
+    reset_tok = sent[-1][2].split("token=")[1].splitlines()[0]
+    new_pw = "NewSecurePass!99"
+    assert c.post(
+        "/reset-password", json={"token": reset_tok, "password": new_pw}
+    ).is_success
+    # Active session revoked and token single-use
+    assert c.get("/me").status_code == 401
+    assert (
+        c.post(
+            "/reset-password", json={"token": reset_tok, "password": new_pw}
+        ).status_code
+        == 400
+    )
+    assert (
+        c.post(
+            "/login", json={"email": "verify_me@example.com", "password": new_pw}
+        ).status_code
+        == 200
+    )
+
+
+def test_persistent_rate_limiting_and_location_discovery(people):
+    buyer = people["buyer"]
+    assert buyer.post("/resend-verification").is_success
+    # Verify PostgreSQL rate_limits table persists across calls
+    with engine.connect() as c:
+        before = run(c, "SELECT count(*) FROM rate_limits").scalar()
+        assert before >= 1
+
+    # Location discovery with Bengaluru coordinates (12.9716, 77.5946)
+    res = buyer.get("/listings?lat=12.9716&lon=77.5946&radius_km=50&sort=distance")
+    assert res.status_code == 200
+    items = res.json()["items"]
+    assert len(items) >= 1
+    assert all(x["distance_km"] is not None and x["distance_km"] <= 50 for x in items)
+    assert buyer.get("/listings?lat=999&lon=77.5").status_code == 422

@@ -915,6 +915,26 @@ export function ProfilePage({ onLogout }: { onLogout: () => void }) {
               {me.created_at && (
                 <small>Member since {shortDate(me.created_at)}</small>
               )}
+              <div className="mt-1 flex items-center gap-2">
+                <Badge s={me.email_verified ? "AVAILABLE" : "PENDING"} />
+                <span className="text-xs">
+                  {me.email_verified ? "Email verified" : "Email unverified"}
+                </span>
+                {!me.email_verified && (
+                  <button
+                    type="button"
+                    className="ghost sm-btn"
+                    onClick={() =>
+                      act(
+                        () => api("/resend-verification", {}),
+                        "Verification email sent",
+                      )
+                    }
+                  >
+                    Resend
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>

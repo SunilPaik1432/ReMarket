@@ -56,7 +56,8 @@ Copy .env.example to .env for Compose overrides. Rebuild web after changing its 
 | --- | --- |
 | APP_ENV | Compose defaults to demo. Standalone defaults to production. Only demo permits seed and non-Secure cookies. |
 | DB_PASSWORD | Local Compose password for market. Use a long random URL-safe value before initializing a private database. |
-| WEB_PORT, API_PORT | Host ports 3030 and 8030. Compose derives default browser origin and API URL from them. |
+| WEB_PORT, API_PORT, MAIL_PORT | Host ports 3030, 8030 and 8026 (Mailpit web UI for local email testing). Compose derives default browser origin and API URL from them. |
+| SMTP_HOST, SMTP_PORT, SMTP_FROM | Configurable SMTP settings; Compose defaults to local `mailpit:1025` for testing password reset and email verification without external email delivery. |
 | WEB_ORIGIN | Exact permitted UI origin with scheme and port, no trailing slash. HTTPS required outside demo. |
 | NEXT_PUBLIC_API | Public browser API origin, compiled into Next.js. Use the same site as the UI. |
 | DATABASE_URL | SQLAlchemy postgresql+psycopg connection string. Composed automatically inside Docker. |
@@ -121,7 +122,11 @@ npx playwright install chromium --only-shell
 npm test
 ```
 
-Local verification after the marketplace upgrade passed **79 PostgreSQL backend tests** (93% total statement coverage; 95–100% across core API routers), **13 Chromium Playwright journeys** (10 original + 3 upgrade suites), Ruff lint & format checks, `pip check`, ESLint, TypeScript (`tsc --noEmit`), and the Next.js production build. All 128 synthetic demo images and 64 demo listings were preserved and enriched with Indian states, localities, subcategories, usage age, defects, and structured specifications.
+Local verification passed **81 PostgreSQL backend tests** (93% total statement coverage; 90–100% across API modules), **13 Chromium Playwright journeys**, Ruff lint & format checks, `pip check`, `npm audit --omit=dev` (0 high/critical vulnerabilities), ESLint, TypeScript (`tsc --noEmit`), and the Next.js production build. All 128 synthetic demo images (`307×307` JPEG pairs) and 64 demo listings were preserved and enriched with Indian states, localities, city coordinates for Haversine distance discovery, subcategories, usage age, defects, and structured specifications.
+
+### Safe LAN Testing (Physical Mobile Devices)
+
+To test on a phone on your local Wi-Fi without exposing the app publicly, temporarily set `WEB_ORIGIN=http://<YOUR_LAN_IP>:3030` and `NEXT_PUBLIC_API=http://<YOUR_LAN_IP>:8030` in `.env` (keep `APP_ENV=demo`), bind ports in `compose.yaml` only on your trusted LAN interface, and open `http://<YOUR_LAN_IP>:3030` on the mobile device. Revert to `127.0.0.1` / `localhost` after testing.
 
 ## Credits
 

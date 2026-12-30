@@ -37,6 +37,7 @@ def database():
 
 @pytest.fixture(autouse=True)
 def reset_limits():
-    from auth import limits
+    from db import engine, run
 
-    limits.clear()
+    with engine.begin() as c:
+        run(c, "DELETE FROM rate_limits")

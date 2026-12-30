@@ -6,9 +6,9 @@ The [GitHub Actions run](https://github.com/SunilPaik1432/ReMarket/actions/runs/
 
 ## Marketplace Upgrade Verification (30 December 2026)
 
-- **Backend:** `ruff check .`, `ruff format --check .`, `pip check`, and `pytest -q --cov --cov-report=term-missing` passed **79/79 tests** in 24.81s (93% total statement coverage across `api/`, with 95–100% on `auth.py`, `chat.py`, `db.py`, `main.py`, `offers.py`).
-- **Frontend:** `eslint app tests` and `tsc --noEmit` passed with 0 errors.
-- **Playwright E2E (isolated `remarket_e2e` Compose stack on ports 3033/8033):** **13/13 Chromium tests** passed in 32.5s covering all 10 original acceptance/market journeys plus 3 upgrade journeys (drafts/profile/buyer hub, counteroffers/history/withdrawal, lightbox zoom/comparison/admin console).
+- **Backend:** `ruff check .`, `ruff format --check .`, `pip check`, and `pytest -q --cov --cov-report=term-missing` passed **81/81 tests** in 50.80s (93% total statement coverage across `api/`), covering password recovery, email verification, persistent PostgreSQL `rate_limits`, Haversine distance filtering, profiles, drafts, counteroffers, notifications, and admin moderation.
+- **Frontend & Dependencies:** `eslint app tests`, `tsc --noEmit`, and `npm audit --omit=dev --audit-level=high` (0 vulnerabilities) all passed.
+- **Playwright E2E (isolated `remarket_e2e` Compose stack on ports 3033/8033/8027):** **13/13 Chromium tests** passed in 44.1s. Firefox, WebKit/Safari, and physical mobile devices were not tested locally (binaries/devices unavailable).
 - **Browser Inspection (`http://localhost:3030`):** Verified desktop (`1320×930`), tablet (`768×1024`), and mobile (`375×812`) with 0 console errors, 0 failed network requests, and 0 horizontal page overflow.
 
 ## Earlier acceptance audit

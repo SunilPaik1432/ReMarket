@@ -19,6 +19,33 @@ Money = Annotated[int, Field(gt=0, le=999999999, strict=True)]
 root = Path(os.getenv("UPLOAD_DIR", "uploads"))
 root.mkdir(exist_ok=True, parents=True)
 
+CITY_COORDS = {
+    "bengaluru": (12.9716, 77.5946),
+    "bangalore": (12.9716, 77.5946),
+    "mumbai": (19.0760, 72.8777),
+    "pune": (18.5204, 73.8567),
+    "delhi": (28.6139, 77.2090),
+    "new delhi": (28.6139, 77.2090),
+    "hyderabad": (17.3850, 78.4867),
+    "kochi": (9.9312, 76.2673),
+    "ahmedabad": (23.0225, 72.5714),
+    "chennai": (13.0827, 80.2707),
+    "kolkata": (22.5726, 88.3639),
+    "jaipur": (26.9124, 75.7873),
+    "chandigarh": (30.7333, 76.7794),
+    "surat": (21.1702, 72.8311),
+    "lucknow": (26.8467, 80.9462),
+    "nagpur": (21.1458, 79.0882),
+    "indore": (22.7196, 75.8577),
+    "bhopal": (23.2599, 77.4126),
+    "coimbatore": (11.0168, 76.9558),
+    "thiruvananthapuram": (8.5241, 76.9366),
+}
+
+
+def coords_for(city: str):
+    return CITY_COORDS.get(city.strip().lower(), (None, None))
+
 
 class Item(Input):
     title: str = Field(min_length=3, max_length=100)
@@ -139,13 +166,14 @@ def save(
                     if images:
                         run(c, "DELETE FROM images WHERE listing=:i", i=i)
                     start_pos = 0
+                lat, lon = coords_for(item.city)
                 run(
                     c,
                     """UPDATE listings
                     SET title=:title,description=:description,city=:city,condition=:condition,
                         category=:category,price=:price,subcategory=:subcategory,state=:state,
                         locality=:locality,negotiable=:negotiable,usage_age=:usage_age,
-                        defects=:defects,specs=CAST(:specs AS jsonb),status=:status
+                        defects=:defects,specs=CAST(:specs AS jsonb),status=:status,lat=:lat,lon=:lon
                     WHERE id=:i""",
                     i=i,
                     title=item.title,
@@ -162,17 +190,20 @@ def save(
                     defects=item.defects,
                     specs=specs_json,
                     status=item.status,
+                    lat=lat,
+                    lon=lon,
                 )
             else:
                 start_pos = 0
+                lat, lon = coords_for(item.city)
                 i = one(
                     c,
                     """INSERT INTO listings(
                         seller,title,description,city,condition,category,price,
-                        subcategory,state,locality,negotiable,usage_age,defects,specs,status
+                        subcategory,state,locality,negotiable,usage_age,defects,specs,status,lat,lon
                     ) VALUES(
                         :uid,:title,:description,:city,:condition,:category,:price,
-                        :subcategory,:state,:locality,:negotiable,:usage_age,:defects,CAST(:specs AS jsonb),:status
+                        :subcategory,:state,:locality,:negotiable,:usage_age,:defects,CAST(:specs AS jsonb),:status,:lat,:lon
                     ) RETURNING id""",
                     uid=u["id"],
                     title=item.title,
@@ -189,6 +220,8 @@ def save(
                     defects=item.defects,
                     specs=specs_json,
                     status=item.status,
+                    lat=lat,
+                    lon=lon,
                 )["id"]
             for idx, image in enumerate(images):
                 path = root / (uuid4().hex + ".jpg")
@@ -372,11 +405,14 @@ def browse(
     subcategory: str = Query("", max_length=60),
     condition: str = Query("", max_length=20),
     negotiable: bool | None = None,
-    sort: Literal["newest", "price_asc", "price_desc"] = "newest",
+    sort: Literal["newest", "price_asc", "price_desc", "distance"] = "newest",
     status: str = Query("", max_length=20),
     category: int = Query(0, ge=0, le=2147483647),
     low: int = Query(0, ge=0, le=999999999),
     high: int = Query(999999999, ge=0, le=999999999),
+    lat: float | None = Query(None, ge=-90, le=90),
+    lon: float | None = Query(None, ge=-180, le=180),
+    radius_km: int | None = Query(None, ge=1, le=500),
     page: int = Query(1, ge=1, le=100000),
     scope: Literal["all", "mine", "saved"] = "all",
 ):
@@ -387,16 +423,39 @@ def browse(
         uid = user(req)["id"]
     else:
         uid = viewer["id"] if viewer else 0
+    has_geo = lat is not None and lon is not None
+    dist_expr = (
+        """round((6371.0 * acos(least(1.0, greatest(-1.0,
+            cos(radians(:ulat)) * cos(radians(l.lat)) * cos(radians(l.lon) - radians(:ulon))
+            + sin(radians(:ulat)) * sin(radians(l.lat))
+        ))))::numeric, 1)::float"""
+        if has_geo
+        else "NULL::float"
+    )
     order = {
         "newest": "l.id DESC",
         "price_asc": "l.price ASC, l.id DESC",
         "price_desc": "l.price DESC, l.id DESC",
+        "distance": (
+            f"{dist_expr} ASC NULLS LAST, l.id DESC" if has_geo else "l.id DESC"
+        ),
     }[sort]
+    geo_filter = (
+        f"AND l.lat IS NOT NULL AND l.lon IS NOT NULL AND ({dist_expr}) <= :rad"
+        if (has_geo and radius_km is not None)
+        else ""
+    )
     with engine.connect() as c:
         items = rows(
             c,
-            select
-            + f"""WHERE NOT l.hidden AND NOT u.suspended
+            f"""SELECT l.*,u.name AS owner,u.avatar AS owner_avatar,u.created_at AS owner_since,
+            CASE WHEN u.privacy_hide_city THEN '' ELSE u.city END AS owner_city,
+            k.name AS kind,
+            EXISTS(SELECT 1 FROM images WHERE listing=l.id AND synthetic) AS synthetic,
+            ARRAY(SELECT path FROM images WHERE listing=l.id ORDER BY position,id) AS photos,
+            {dist_expr} AS distance_km
+            FROM listings l JOIN users u ON seller=u.id JOIN categories k ON category=k.id
+            WHERE NOT l.hidden AND NOT u.suspended
         AND (:cat=0 OR l.category=:cat)
         AND (:sub='' OR lower(l.subcategory)=lower(:sub))
         AND (:cond='' OR l.condition=:cond)
@@ -405,6 +464,7 @@ def browse(
         AND (:city='' OR lower(l.city)=lower(:city))
         AND (:st='' OR lower(l.state)=lower(:st))
         AND l.price BETWEEN :low AND :high
+        {geo_filter}
         AND (
             (:scope='all' AND l.status IN ('AVAILABLE','RESERVED','SOLD') AND (:uid=0 OR NOT EXISTS(SELECT 1 FROM user_blocks WHERE blocker=:uid AND blocked=l.seller)))
             OR (:scope='mine' AND l.seller=:uid AND (:status='' OR l.status=:status))
@@ -420,6 +480,9 @@ def browse(
             st=state.strip(),
             low=low,
             high=high,
+            ulat=lat,
+            ulon=lon,
+            rad=radius_km,
             scope=scope,
             status=status.strip().upper(),
             uid=uid,

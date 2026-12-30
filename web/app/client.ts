@@ -12,6 +12,7 @@ export type User = {
   state?: string;
   avatar?: string | null;
   privacy_hide_city?: boolean;
+  email_verified?: boolean;
   created_at?: string;
 };
 
@@ -42,6 +43,7 @@ export type Item = {
   created?: string;
   expires_at?: string;
   photos: string[];
+  distance_km?: number | null;
   demo_key: number | null;
   synthetic: boolean;
 };

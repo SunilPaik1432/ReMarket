@@ -9,7 +9,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from auth import ph
-from catalog import root
+from catalog import coords_for, root
 from db import engine, one, rows, run
 
 HERE = Path(__file__).parent
@@ -61,7 +61,7 @@ SUBCATS = {
 def account(c, role, name):
     return one(
         c,
-        "INSERT INTO users(name,email,password,admin) VALUES(:n,:e,:p,:a) RETURNING id",
+        "INSERT INTO users(name,email,password,admin,email_verified) VALUES(:n,:e,:p,:a,true) RETURNING id",
         n=name,
         e=role + "@remarket.example.com",
         p=ph.hash("DemoMarket!42"),
@@ -125,10 +125,11 @@ def enrich_demo(c):
         c,
         """SELECT l.id, l.demo_key, l.city, l.condition, l.title, l.description, k.name AS kind
         FROM listings l JOIN categories k ON k.id=l.category
-        WHERE l.demo_key IS NOT NULL AND l.state=''""",
+        WHERE l.demo_key IS NOT NULL AND (l.state='' OR l.lat IS NULL)""",
     )
     for r in demo_rows:
         st, loc = CITY_META.get(r["city"], ("India", "Central"))
+        lat, lon = coords_for(r["city"])
         sub = SUBCATS.get(r["kind"], r["kind"])
         tl = r["title"].lower()
         if "phone" in tl:
@@ -173,7 +174,8 @@ def enrich_demo(c):
         run(
             c,
             """UPDATE listings
-            SET state=:st, locality=:loc, subcategory=:sub, usage_age=:age, defects=:defects, specs=CAST(:sp AS jsonb)
+            SET state=:st, locality=:loc, subcategory=:sub, usage_age=:age, defects=:defects,
+                specs=CAST(:sp AS jsonb), lat=:lat, lon=:lon
             WHERE id=:id""",
             st=st,
             loc=loc,
@@ -181,6 +183,8 @@ def enrich_demo(c):
             age=age,
             defects=defects,
             sp=specs,
+            lat=lat,
+            lon=lon,
             id=r["id"],
         )
     for idx, (role, _) in enumerate(ACCOUNTS[3:]):

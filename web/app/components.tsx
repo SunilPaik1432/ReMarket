@@ -164,6 +164,9 @@ export function Card({
           <p>
             <MapPin size={14} />
             {x.city} · {x.condition}
+            {typeof x.distance_km === "number"
+              ? ` · ${x.distance_km} km`
+              : ""}
           </p>
         </div>
       </Link>

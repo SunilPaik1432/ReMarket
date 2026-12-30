@@ -282,11 +282,100 @@ export default function Market() {
           </label>
           <button>{screen === "login" ? "Sign in" : "Register"}</button>
           {screen === "login" ? (
-            <Link to="register">Create an account →</Link>
+            <div className="line m-0">
+              <Link to="register">Create an account →</Link>
+              <Link to="forgot-password">Forgot password?</Link>
+            </div>
           ) : (
             <Link to="login">Already registered? Sign in</Link>
           )}
         </form>
+      </section>
+    );
+  else if (screen === "forgot-password")
+    content = (
+      <section className="panel narrow">
+        <h1>Reset password</h1>
+        <p>Enter your account email to receive a single-use reset link.</p>
+        <form
+          onSubmit={(e) => {
+            const data = values(e);
+            act(
+              () =>
+                api("/forgot-password", {
+                  email: String(data.get("email") || ""),
+                }),
+              "If an account exists, a reset link has been sent.",
+              "login",
+            );
+          }}
+        >
+          <label>
+            Email
+            <input name="email" type="email" required />
+          </label>
+          <button>Send reset link</button>
+          <Link to="login">Back to sign in</Link>
+        </form>
+      </section>
+    );
+  else if (screen === "reset-password")
+    content = (
+      <section className="panel narrow">
+        <h1>Choose a new password</h1>
+        <form
+          onSubmit={(e) => {
+            const data = values(e);
+            act(
+              () =>
+                api("/reset-password", {
+                  token: params.get("token") || String(data.get("token") || ""),
+                  password: String(data.get("password") || ""),
+                }),
+              "Password updated. Sign in with your new password.",
+              "login",
+            );
+          }}
+        >
+          {!params.get("token") && (
+            <label>
+              Reset token
+              <input name="token" required />
+            </label>
+          )}
+          <label>
+            New password
+            <input
+              name="password"
+              type="password"
+              minLength={10}
+              maxLength={128}
+              required
+            />
+          </label>
+          <button>Update password</button>
+        </form>
+      </section>
+    );
+  else if (screen === "verify-email")
+    content = (
+      <section className="panel narrow">
+        <h1>Verify email</h1>
+        <p>Confirm your email address using the verification token.</p>
+        <button
+          onClick={() =>
+            act(
+              () =>
+                api("/verify-email", {
+                  token: params.get("token") || "",
+                }),
+              "Email verified",
+              me ? "profile" : "login",
+            )
+          }
+        >
+          Confirm verification
+        </button>
       </section>
     );
   else if (
@@ -652,6 +741,44 @@ function Catalog({
                   : "Fresh finds"}
         </h2>
         <div className="actions m-0">
+          <button
+            type="button"
+            className={params.has("lat") ? "sm-btn" : "ghost sm-btn"}
+            onClick={() => {
+              if (!navigator.geolocation) {
+                act(
+                  async () => {
+                    throw new Error("Geolocation unavailable; choose a city.");
+                  },
+                  "",
+                );
+                return;
+              }
+              navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                  change({
+                    lat: pos.coords.latitude.toFixed(4),
+                    lon: pos.coords.longitude.toFixed(4),
+                    radius_km: params.get("radius_km") || "50",
+                    sort: "distance",
+                  });
+                },
+                () => {
+                  act(
+                    async () => {
+                      throw new Error(
+                        "Location permission denied; select a city manually.",
+                      );
+                    },
+                    "",
+                  );
+                },
+              );
+            }}
+          >
+            <MapPin size={15} />
+            {params.has("lat") ? "Nearby active" : "Use my location"}
+          </button>
           <select
             aria-label="Sort listings"
             className="sort-select"
@@ -661,6 +788,9 @@ function Catalog({
             <option value="newest">Newest first</option>
             <option value="price_asc">Price: Low to High</option>
             <option value="price_desc">Price: High to Low</option>
+            {params.has("lat") && (
+              <option value="distance">Distance: Nearest</option>
+            )}
           </select>
           <button
             className="ghost"
@@ -987,12 +1117,13 @@ function Details({
           <div className="panel mt-5 safety-box">
             <small>
               <ShieldCheck size={14} className="inline mr-1" />
-              SAFETY TIPS FOR BUYERS
+              HANDOVER &amp; SAFE MEETUP GUIDE
             </small>
             <ul>
               <li>Meet in a well-lit public place during daytime.</li>
               <li>Inspect the item and test all functions before paying.</li>
-              <li>Never send advance deposits to unverified strangers.</li>
+              <li>Pay in person (cash or UPI) only at handover — ReMarket does not process online payments or shipping.</li>
+              <li>Once handed over, the seller marks the listing Sold.</li>
             </ul>
           </div>
         </section>
