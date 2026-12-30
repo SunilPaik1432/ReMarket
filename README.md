@@ -122,11 +122,11 @@ npx playwright install chromium --only-shell
 npm test
 ```
 
-Local verification passed **81 PostgreSQL backend tests** (93% total statement coverage; 90–100% across API modules), **13 Chromium Playwright journeys**, Ruff lint & format checks, `pip check`, `npm audit --omit=dev` (0 high/critical vulnerabilities), ESLint, TypeScript (`tsc --noEmit`), and the Next.js production build. All 128 synthetic demo images (`307×307` JPEG pairs) and 64 demo listings were preserved and enriched with Indian states, localities, city coordinates for Haversine distance discovery, subcategories, usage age, defects, and structured specifications.
+Local verification passed **82 PostgreSQL backend tests** (94% total statement coverage across `api/`, 94–100% across all 7 live API modules), **13 Chromium Playwright journeys**, Ruff lint & format checks, `pip check`, `npm audit --omit=dev` (0 high/critical vulnerabilities), ESLint, TypeScript (`tsc --noEmit`), and the Next.js production build. Cross-browser runs on the 9-test critical suite passed **7/9 on Firefox** (2 cold-start timeouts on Windows `localhost` IPv6 fallback) and **6/9 on WebKit** (2 cold-start timeouts + 1 counteroffer timing). All 128 synthetic demo images (`307×307` JPEG pairs) and 64 demo listings were preserved and enriched with Indian states, localities, city coordinates for Haversine distance discovery, subcategories, usage age, defects, and structured specifications.
 
 ### Safe LAN Testing (Physical Mobile Devices)
 
-To test on a phone on your local Wi-Fi without exposing the app publicly, temporarily set `WEB_ORIGIN=http://<YOUR_LAN_IP>:3030` and `NEXT_PUBLIC_API=http://<YOUR_LAN_IP>:8030` in `.env` (keep `APP_ENV=demo`), bind ports in `compose.yaml` only on your trusted LAN interface, and open `http://<YOUR_LAN_IP>:3030` on the mobile device. Revert to `127.0.0.1` / `localhost` after testing.
+To test on a phone on your private Wi-Fi (`192.168.1.6`) without exposing the app publicly, temporarily set `WEB_ORIGIN=http://192.168.1.6:3030` and `NEXT_PUBLIC_API=http://192.168.1.6:8030` in `.env` (keep `APP_ENV=demo`), bind ports in `compose.yaml` to `192.168.1.6` (or `0.0.0.0` only behind your private router firewall), rebuild `web`, and open **http://192.168.1.6:3030** on your mobile device. Revert to `127.0.0.1` / `localhost` after testing.
 
 ## Credits
 

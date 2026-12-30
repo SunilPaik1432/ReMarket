@@ -783,6 +783,10 @@ def test_admin_console_suspension_and_audit(people, listing):
         == 403
     )
     assert admin.post(f"/admin/users/{sid}/unsuspend").is_success
+    assert seller.post(
+        "/login",
+        json={"email": "seller@remarket.example.com", "password": password},
+    ).is_success
     assert len(admin.get("/admin/audit-logs").json()) >= 3
 
 
@@ -851,3 +855,111 @@ def test_persistent_rate_limiting_and_location_discovery(people):
     assert len(items) >= 1
     assert all(x["distance_km"] is not None and x["distance_km"] <= 50 for x in items)
     assert buyer.get("/listings?lat=999&lon=77.5").status_code == 422
+
+
+def test_security_edge_paths_and_smtp(people, listing, monkeypatch):
+    import auth
+
+    seller, buyer, admin = people["seller"], people["buyer"], people["admin"]
+    # Exercise send_mail SMTP + STARTTLS + OSError fallback without network
+    called = []
+
+    class FakeSMTP:
+        def __init__(self, host, port, timeout=3):
+            called.append((host, port))
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            pass
+
+        def starttls(self):
+            called.append("starttls")
+
+        def login(self, u, p):
+            called.append(("login", u))
+
+        def send_message(self, msg):
+            called.append(("sent", msg["To"]))
+
+    monkeypatch.setenv("SMTP_HOST", "smtp.example.test")
+    monkeypatch.setenv("SMTP_USER", "u")
+    monkeypatch.setenv("SMTP_PASS", "p")
+    monkeypatch.setattr(auth.smtplib, "SMTP", FakeSMTP)
+    auth.send_mail("a@example.com", "Subj", "Body")
+    assert ("sent", "a@example.com") in called
+
+    def fail_smtp(*a, **kw):
+        raise OSError("refused")
+
+    monkeypatch.setattr(auth.smtplib, "SMTP", fail_smtp)
+    auth.send_mail("a@example.com", "Subj", "Body")
+
+    # Resend verification for unverified user + invalid tokens
+    c = client()
+    c.post(
+        "/register",
+        json={"email": "unver@example.com", "name": "Unver", "password": password},
+    )
+    assert c.post(
+        "/resend-verification", json={"email": "unver@example.com"}
+    ).is_success
+    assert c.post("/verify-email", json={"token": "x" * 20}).status_code == 400
+    assert (
+        c.post(
+            "/reset-password", json={"token": "x" * 20, "password": password}
+        ).status_code
+        == 400
+    )
+
+    # Catalog validation & status transition guards
+    too_many_specs = dict(item, specs={f"k{i}": "v" for i in range(21)})
+    assert publish(seller, too_many_specs).status_code == 422
+    lid = int(listing.split("/")[-1])
+    assert (
+        seller.post(f"/listings/{lid}/status", json={"action": "publish"}).status_code
+        == 409
+    )
+    assert (
+        seller.post(f"/listings/{lid}/status", json={"action": "activate"}).status_code
+        == 409
+    )
+    assert (
+        seller.post(f"/listings/{lid}/status", json={"action": "relist"}).status_code
+        == 409
+    )
+    assert (
+        seller.put(
+            f"/listings/{lid}",
+            data={"data": json.dumps(dict(item, keep_photos=[]))},
+        ).status_code
+        == 422
+    )
+    assert seller.post(
+        f"/listings/{lid}/status", json={"action": "deactivate"}
+    ).is_success
+    assert (
+        seller.post(
+            f"/listings/{lid}/status", json={"action": "deactivate"}
+        ).status_code
+        == 409
+    )
+    assert seller.post(
+        f"/listings/{lid}/status", json={"action": "activate"}
+    ).is_success
+
+    # Single notification read, admin report dismiss, and suspended profile 404
+    assert offer(buyer, listing).startswith("/offers/")
+    nid = seller.get("/notifications").json()["items"][0]["id"]
+    assert seller.post(f"/notifications/{nid}/read").is_success
+    assert buyer.post(listing + "/report", json={"reason": "Dismiss check"}).is_success
+    rid = admin.get("/reports").json()[0]["id"]
+    assert admin.post(
+        f"/admin/reports/{rid}/resolve",
+        json={"status": "DISMISSED", "note": "Ok"},
+    ).is_success
+    sid = seller.get("/me").json()["id"]
+    assert admin.post(f"/admin/users/{sid}/suspend", json={"reason": "test"}).is_success
+    assert buyer.get(f"/users/{sid}").status_code == 404
+    assert admin.post(f"/admin/users/{sid}/unsuspend").is_success

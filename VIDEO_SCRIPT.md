@@ -12,7 +12,7 @@ Open http://localhost:3030 in three separate browser profiles. Tabs in one profi
 | Seller · Mira | seller@remarket.example.com | [Sell](http://localhost:3030/#new) |
 | Admin · Aditi | admin@remarket.example.com | [Moderate reports](http://localhost:3030/#reports) |
 
-Arrange the buyer and seller windows side by side for chat. Keep the admin window separate. Prepare the code tabs listed below at a readable zoom and the [passing Actions run](https://github.com/SunilPaik1432/ReMarket/actions/runs/52649026058). Hide notifications and credentials.
+Arrange the buyer and seller windows side by side for chat. Keep the admin window separate. Prepare the code tabs listed below at a readable zoom and the [passing Actions run](https://github.com/SunilPaik1432/ReMarket/actions). Hide notifications and credentials.
 
 For a repeatable demo, use a new listing rather than deciding either seeded DSLR offer. Prepare the seller form with **Weekend camera**, Electronics, Good, Bengaluru, ₹28,000 and “Demo camera with lens and worn grip. Synthetic demo photos.” Select both `api/photos/1.jpg` and `api/photos/1-detail.jpg`. The sale and moderation steps affect only this new item. If rehearsing, give each new listing a distinct title.
 
