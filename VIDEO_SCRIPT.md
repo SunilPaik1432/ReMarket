@@ -14,13 +14,13 @@ Open http://localhost:3030 in three separate browser profiles. Tabs in one profi
 
 Arrange the buyer and seller windows side by side for chat. Keep the admin window separate. Prepare the code tabs listed below at a readable zoom and the [passing Actions run](https://github.com/SunilPaik1432/ReMarket/actions/runs/52649026058). Hide notifications and credentials.
 
-For a repeatable demo, use a new listing rather than deciding either seeded DSLR offer. Prepare the seller form with **Weekend camera**, Electronics, Good, Bengaluru, ₹28,000 and “Working camera with lens and padded case.” Keep `api/photos/1.jpg` ready. The sale and moderation steps affect only this new item. If rehearsing, give each new listing a distinct title.
+For a repeatable demo, use a new listing rather than deciding either seeded DSLR offer. Prepare the seller form with **Weekend camera**, Electronics, Good, Bengaluru, ₹28,000 and “Demo camera with lens and worn grip. Synthetic demo photos.” Select both `api/photos/1.jpg` and `api/photos/1-detail.jpg`. The sale and moderation steps affect only this new item. If rehearsing, give each new listing a distinct title.
 
 ## 0:00–0:30 · Find an item
 
-**Show** the buyer homepage. Search **DSLR**, open **Filters**, enter Bengaluru and a maximum price of 30000, then **Apply**. Open the DSLR camera kit.
+**Show** the buyer homepage. Search **DSLR**, open **Filters**, enter Bengaluru and a maximum price of 30000, then **Apply**. Open the DSLR camera kit and select Photo 2.
 
-> Hi, I’m Sunil. I built ReMarket to help people buy and sell second-hand items locally. As a buyer, I can search for a camera, narrow the results to my city and set a budget. On the details page I can see the condition, price and seller before I start a conversation.
+> Hi, I’m Sunil. I built ReMarket to help people buy and sell second-hand items locally. As a buyer, I can search for a camera, narrow the results to my city and set a budget. These are AI-generated demo images. The second view shows wear. I can see the condition, price and seller before I start a conversation.
 
 ## 0:30–1:00 · Publish and save
 
@@ -60,7 +60,7 @@ For a repeatable demo, use a new listing rather than deciding either seeded DSLR
 
 > For private messages, the server checks that the signed-in user is the buyer or the listing owner. Admin status alone gives no access. The WebSocket checks the origin and session, then verifies membership before sending updates. The browser remembers the last message ID so it can reconnect without showing duplicates.
 >
-> The application uses Next.js and FastAPI. GitHub Actions verified the Docker setup, 71 backend tests and ten browser journeys. The README has the startup command and demo accounts. Thanks for watching.
+> The application uses Next.js and FastAPI. I verified the Docker setup, 72 backend tests and ten browser journeys. The README has the startup command and demo accounts. Thanks for watching.
 
 ## After recording
 

@@ -25,6 +25,8 @@ import {
   Guitar,
   Watch,
   LayoutGrid,
+  Car,
+  WashingMachine,
   HandCoins,
   Flag,
 } from "lucide-react";
@@ -348,7 +350,17 @@ export default function Market() {
     </Context.Provider>
   );
 }
-const icons = [LayoutGrid, Headphones, Armchair, Bike, Lamp, Guitar, Watch];
+const icons = [
+  LayoutGrid,
+  Headphones,
+  Armchair,
+  Bike,
+  Lamp,
+  Guitar,
+  Watch,
+  Car,
+  WashingMachine,
+];
 function Catalog({
   screen,
   params,
@@ -546,12 +558,17 @@ function Card({ item: x }: { item: Item }) {
   return (
     <article className="card">
       <Link to={"item/" + x.id}>
-        <div className="shot">
+        <div className={x.synthetic ? "shot sample" : "shot"}>
           <img src={base + "/images/" + x.photos[0]} alt={x.title} />
           {x.status !== "AVAILABLE" && <Badge s={x.status} />}
         </div>
         <div className="caption">
           <b>{money(x.price)}</b>
+          {x.demo_key && (
+            <span className="demo-tag">
+              Demo{x.synthetic ? " · AI photos" : ""}
+            </span>
+          )}
           <h3>{x.title}</h3>
           <p>
             <MapPin size={14} />
@@ -582,7 +599,17 @@ function Details({ id, edit = false }: { id: string; edit?: boolean }) {
       <div className="detail">
         <section>
           <div className="large">
-            <img alt={x.title} src={base + "/images/" + x.photos[index]} />
+            <img
+              alt={
+                x.title +
+                (x.synthetic
+                  ? index === 0
+                    ? " — demo overview"
+                    : " — demo detail"
+                  : "")
+              }
+              src={base + "/images/" + x.photos[index]}
+            />
             <Save id={x.id} />
           </div>
           <div className="thumbs">
@@ -600,6 +627,12 @@ function Details({ id, edit = false }: { id: string; edit?: boolean }) {
         </section>
         <section className="panel">
           <Badge s={x.status} />
+          {x.demo_key && (
+            <div className="demo-info">
+              Demo listing
+              {x.synthetic ? " · AI-generated photos, not seller uploads." : ""}
+            </div>
+          )}
           <h1>{x.title}</h1>
           <h2>{money(x.price)}</h2>
           <p>
@@ -802,7 +835,7 @@ function Editor({ item: x }: { item?: Item }) {
           <label>
             Condition
             <select name="condition" defaultValue={x?.condition}>
-              {["Like new", "Good", "Fair"].map((c) => (
+              {["Like new", "Good", "Fair", "Poor"].map((c) => (
                 <option key={c}>{c}</option>
               ))}
             </select>

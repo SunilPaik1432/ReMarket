@@ -4,6 +4,6 @@ I used Next.js, React, TypeScript and Tailwind CSS for the frontend, with FastAP
 
 The main technical challenge was preventing two offers from winning simultaneously. Bidding, offer decisions and sales lock the same listing row in PostgreSQL. Accepting an offer reserves the item and closes competing bids in one transaction. A partial unique index enforces a single accepted offer per listing. I tested competing requests using independent database connections.
 
-GitHub Actions passed 71 backend tests with 97% statement coverage and ten Playwright journeys. The README includes Docker Compose setup, demo logins and 24 sample listings.
+Local verification passed 72 backend tests with 93% statement coverage and ten Playwright journeys. The README includes Docker Compose setup, demo logins and 64 labelled demonstration listings with 128 locally stored AI-generated images.
 
 Repository: https://github.com/SunilPaik1432/ReMarket

@@ -1,0 +1,170 @@
+[
+  {
+    "title": "DSLR camera kit",
+    "category": 1,
+    "price": 28900,
+    "description": "Includes two lenses and a padded carry case.",
+    "digest": "5fc20472cf57feed3f2aca91fe760d7723922b3749862fd9401158a538a6f6cb"
+  },
+  {
+    "title": "Tufted accent chair",
+    "category": 2,
+    "price": 5400,
+    "description": "Ivory upholstery with brass stud detailing.",
+    "digest": "ccc2aca7ec7e3b382c44476023e6670937559f4080db5aa3dece586d98195455"
+  },
+  {
+    "title": "Single speed city bike",
+    "category": 3,
+    "price": 8600,
+    "description": "Light steel frame, tuned brakes and fresh tyres.",
+    "digest": "9694a548aeb41375cfc362d0a63fd2a92b428844d5ec51bb64e317da21cd028c"
+  },
+  {
+    "title": "Wireless headphones",
+    "category": 1,
+    "price": 3200,
+    "description": "Black over-ear set with cushioned pads and charging cable.",
+    "digest": "a5238930d72ce33cbc8f06836100b78efd8102186dc640526d9dd0b17a642c6b"
+  },
+  {
+    "title": "Acoustic guitar pair",
+    "category": 5,
+    "price": 11500,
+    "description": "Two warm sounding guitars from my home studio.",
+    "digest": "687050a2116124eb2d3583b705c0f1de75dbd85d04687c3ce281b1c9e6b38a90"
+  },
+  {
+    "title": "Minimal white watch",
+    "category": 6,
+    "price": 1850,
+    "description": "Clean dial with a soft strap. Battery replaced recently.",
+    "digest": "8e65687b116f4b326fa739b5c80d02de83930c3ed902ac756b28f91abfc728d0"
+  },
+  {
+    "title": "Silver notebook computer",
+    "category": 1,
+    "price": 24000,
+    "description": "13 inch display, 8 GB RAM, 256 GB SSD. Charger included.",
+    "digest": "d3eb36189dea3e59f49dd69141efd39162a01313b20eb4a401c30cb9a0a076de"
+  },
+  {
+    "title": "Forest velvet sofa",
+    "category": 2,
+    "price": 16500,
+    "description": "Three seats with solid wooden legs. Local pickup only.",
+    "digest": "66becdb65b79572d64529f16f690e4302850bb478e3fe438ebb67d1556b4e908"
+  },
+  {
+    "title": "Everyday laptop backpack",
+    "category": 6,
+    "price": 1200,
+    "description": "Navy fabric, zipped pocket and padded laptop sleeve.",
+    "digest": "43b5e985175265f42d9bddfdcd3c55e57f01edde9c2a85534a828ea0d1cacff1"
+  },
+  {
+    "title": "Acoustic guitar",
+    "category": 5,
+    "price": 6300,
+    "description": "Light spruce top with fresh strings and a soft bag.",
+    "digest": "acc7ca0cc4f959a959dfddbb56589a90a9fba6a32d8442242bf4ea1e078ac2b7"
+  },
+  {
+    "title": "Matte desk lamp",
+    "category": 4,
+    "price": 850,
+    "description": "Adjustable metal shade. Includes warm LED bulb.",
+    "digest": "9141f5171a5f4e6b40ba869deee543215b50bd5ea898dfa9fbaf44f8d8288f67"
+  },
+  {
+    "title": "Compact smartphone",
+    "category": 1,
+    "price": 7400,
+    "description": "64 GB model with screen protector. Factory reset.",
+    "digest": "eb024fa021b26ddfc6a2be356684821e85bdc3dfe5697d2e38a4e2583410c298"
+  },
+  {
+    "title": "Red running shoes",
+    "category": 3,
+    "price": 2100,
+    "description": "Size UK 8. Breathable mesh for short runs.",
+    "digest": "b18dafe0bb06e7e8001a212261ea8c1ef16908d8020baf11430c2695ad77e10f"
+  },
+  {
+    "title": "MacBook with charger",
+    "category": 1,
+    "price": 36500,
+    "description": "Aluminium body with backlit keyboard and 512 GB storage.",
+    "digest": "31607ef7b7eb87c916377a5a1ac06ae2041ca7c9f40e066ed63c122f0c6fad03"
+  },
+  {
+    "title": "Studio headphones",
+    "category": 5,
+    "price": 4100,
+    "description": "Closed backs and adjustable headband for tracking vocals.",
+    "digest": "ce1aeba125d7b6b375895c0e3f9e7fc91b05a9c8f2aa0e1c890eee085570d643"
+  },
+  {
+    "title": "Black knit trainers",
+    "category": 3,
+    "price": 1750,
+    "description": "UK 9, flexible soles and lightweight uppers.",
+    "digest": "64f4acc34b57d5decc5274ea4af807167419fb59088482db7f5353264545fd2a"
+  },
+  {
+    "title": "Leather strap watch",
+    "category": 6,
+    "price": 4600,
+    "description": "Classic analog dial with stitched brown strap.",
+    "digest": "715112dc6cd000a78aed9c5871baa9a2be34c806ac3fedca486169d79c8f40d9"
+  },
+  {
+    "title": "Vintage film camera",
+    "category": 1,
+    "price": 8900,
+    "description": "35mm body with a sharp prime lens, tested with film.",
+    "digest": "c4bf5a9824691a7e4e70469a1da3c2507c904e82193141da1a64cab5f703f95a"
+  },
+  {
+    "title": "White pendant light",
+    "category": 4,
+    "price": 1550,
+    "description": "Powder coated shade with a metre of cord.",
+    "digest": "fea555ed91ae02a8ce1d47ffe8292a7c27d6d10521ad736f9f8cfacff13e42d8"
+  },
+  {
+    "title": "Wraparound sunglasses",
+    "category": 6,
+    "price": 950,
+    "description": "Dark lenses, lightweight frame and hard case.",
+    "digest": "991ca88974e92ca177630b2016849bfe24f2e81641d58e0e62587f916782c812"
+  },
+  {
+    "title": "Perfume bottle",
+    "category": 4,
+    "price": 450,
+    "description": "Empty decorative glass bottle for a vanity shelf.",
+    "digest": "8f31475e3761d6a77307ef7d673126e3847825a90671da70993a7c2938f3dc34"
+  },
+  {
+    "title": "Milk and Honey",
+    "category": 4,
+    "price": 220,
+    "description": "Paperback poetry collection, no markings inside.",
+    "digest": "145251540b688016cc6fd4c604f0efc279eee544cd7212852a59bc0812d9beb7"
+  },
+  {
+    "title": "Blue hooded jacket",
+    "category": 3,
+    "price": 1450,
+    "description": "Medium size with a drawstring hood and roomy pockets.",
+    "digest": "80e402f2f229ee08933ef3f909f73a9ef7849fe60511b08389b66eba12716948"
+  },
+  {
+    "title": "Wooden stool",
+    "category": 2,
+    "price": 1150,
+    "description": "Compact natural wood stool for a breakfast counter.",
+    "digest": "88007abccae3590f9ac081a956208f0ff0956abe12b84f2f97a722878b62fe51"
+  }
+]

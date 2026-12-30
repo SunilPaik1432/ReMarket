@@ -23,7 +23,7 @@ class Item(Input):
     title: str = Field(min_length=3, max_length=100)
     description: str = Field(min_length=5, max_length=2000)
     category: int = Field(gt=0, le=2147483647, strict=True)
-    condition: Literal["Like new", "Good", "Fair"]
+    condition: Literal["Like new", "Good", "Fair", "Poor"]
     city: str = Field(min_length=2, max_length=60)
     price: Money
 
@@ -132,6 +132,7 @@ def categories():
 
 
 select = """SELECT l.*,u.name AS owner,k.name AS kind,
+EXISTS(SELECT 1 FROM images WHERE listing=l.id AND synthetic) AS synthetic,
 ARRAY(SELECT path FROM images WHERE listing=l.id ORDER BY id) AS photos
 FROM listings l JOIN users u ON seller=u.id JOIN categories k ON category=k.id """
 

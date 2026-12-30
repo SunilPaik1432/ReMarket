@@ -14,6 +14,8 @@ export type Item = {
   condition: string;
   status: string;
   photos: string[];
+  demo_key: number | null;
+  synthetic: boolean;
 };
 export type Page = { items: Item[]; more: boolean };
 export type Offer = {

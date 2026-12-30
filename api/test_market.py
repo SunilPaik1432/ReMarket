@@ -82,9 +82,31 @@ def states(path):
 def test_seed_repeatable():
     seed()
     with engine.connect() as c:
-        assert run(c, "SELECT count(*) FROM users").scalar() == 5
-    assert len(client().get("/categories").json()) == 6
+        assert run(c, "SELECT count(*) FROM users").scalar() == 11
+    assert len(client().get("/categories").json()) == 8
     assert client().get("/health").status_code == 200
+
+
+def test_demo_catalogue(people):
+    from catalog import root
+
+    query = """SELECT demo_key,condition,category,seller,city,
+       ARRAY(SELECT path FROM images WHERE listing=l.id AND synthetic ORDER BY id)
+       FROM listings l WHERE demo_key IS NOT NULL ORDER BY demo_key"""
+    with engine.connect() as c:
+        before = run(c, query).all()
+        seed()
+        assert before == run(c, query).all()
+    assert [r[0] for r in before] == list(range(1, 65))
+    assert [len({r[i] for r in before}) for i in range(1, 5)] == [4, 8, 8, 8]
+    for key, *_, paths in before:
+        assert [(root / p).read_bytes() for p in paths] == [
+            (Path("photos") / f"{key}{suffix}.jpg").read_bytes()
+            for suffix in ("", "-detail")
+        ]
+    i = publish(people["seller"], dict(item, condition="Poor")).json()["id"]
+    result = client().get(f"/listings/{i}").json()
+    assert result["demo_key"] is None and not result["synthetic"]
 
 
 def test_register_logout():

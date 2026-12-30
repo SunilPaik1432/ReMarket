@@ -4,7 +4,7 @@ A local second-hand marketplace for the Everything About AI assignment. Browse w
 
 [Desktop screenshot](docs/home1320.png) · [Tablet screenshot](docs/home768.png) · [Mobile screenshot](docs/home375.png)
 
-[Public repository](https://github.com/SunilPaik1432/ReMarket) · [Verified workflow run](https://github.com/SunilPaik1432/ReMarket/actions/runs/52649026058)
+[Public repository](https://github.com/SunilPaik1432/ReMarket) · [GitHub Actions](https://github.com/SunilPaik1432/ReMarket/actions)
 
 ## Run the demo
 
@@ -32,7 +32,11 @@ All five local accounts use **DemoMarket!42**. Never use this password outside a
 
 Use separate browser profiles for simultaneous sessions. Visit Sell to publish up to four photos. Choose a price, city, condition and category. Use search and Filters together. Sellers can edit available items, review incoming offers, reject a bid or reserve by accepting. Open a listing as its owner to mark it sold. Delete listing removes an available or sold listing from public view and closes pending offers. Reserved items must be marked sold before removal. Deleted items keep private history and stored images, with public access disabled. Sign out from Profile.
 
-The API runs Alembic before startup. In demo mode, `python seed.py` initializes an empty user table under an advisory lock with 24 items and example activity. Re-running leaves existing data alone. For a fresh demo use another Compose project name and free ports. For example, in a separate PowerShell session run the following from the root.
+The API runs Alembic before startup. In demo mode, `python seed.py` initializes an empty user table under an advisory lock with 64 listings across eight categories, eight sellers and eight cities. Additional sellers use seller3@remarket.example.com through seller8@remarket.example.com and the same demo password. Search for “scooter” and select Vehicles to try the filters. Open the maroon scooter and choose Photo 2 to inspect its condition.
+
+The catalogue in api/inventory.tsv is fictional. Prices, ownership, repairs and battery life are illustrative. Cards and detail pages identify demo items and synthetic images. Each pair includes an overview and a second view or close-up. See photos.txt for provenance.
+
+On an existing demo, Compose upgrades only original entries matching the original batch timestamp group, seller email, fields and photo digest in the legacy check. It keeps listing IDs, sale status and activity. Edited or hidden entries are skipped. Old files remain on disk. Once demo keys exist, rerunning skips the catalogue. A database with users and no recognized seed batch is left unseeded. For a fresh demo use another Compose project name and free ports. For example, in a separate PowerShell session run the following from the root.
 
 ```powershell
 $env:COMPOSE_PROJECT_NAME='remarket_review'
@@ -117,10 +121,10 @@ npx playwright install chromium --only-shell
 npm test
 ```
 
-The [GitHub Actions run](https://github.com/SunilPaik1432/ReMarket/actions/runs/52649026058) for application commit 813962c passed 71 backend tests in 7.05 seconds with 97% statement coverage (423/436, excluding migrations and tests) and 10 Chromium journeys in 17.1 seconds. It also passed fresh Compose startup, Ruff, dependency checks, ESLint, TypeScript and the Next.js production build.
+Local catalogue verification passed 72 PostgreSQL backend tests with 93% statement coverage (459/495), ten Chromium journeys, Ruff, dependency checks, ESLint, TypeScript and the Next.js production build. All 128 served images matched the project files. Chromium opened all 64 detail pages at 375 px and verified the gallery, category, city and price filters at 375, 768 and 1320 px. Repeating the seed preserved all user, listing and image rows.
 
 ## Credits
 
-OpenAI Codex assisted with architecture, implementation, test design, troubleshooting and documentation. Demo photography comes from [Unsplash](https://unsplash.com/license). photos.txt lists source IDs in filename order, served originally at https://images.unsplash.com/photo-{id}. The illustration is original SVG. Interface icons are from Lucide.
+OpenAI Codex assisted with architecture, implementation, test design, troubleshooting and documentation. OpenAI image generation produced the 128 synthetic demo views stored in api/photos. The illustration is original SVG. Interface icons are from Lucide.
 
 See VIDEO_SCRIPT.md, SUBMISSION_RESPONSE.md and SUBMISSION_CHECKLIST.md for reviewer preparation.

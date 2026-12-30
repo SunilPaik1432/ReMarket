@@ -1,6 +1,10 @@
 # Verification record · 30 December 2026 IST
 
-## Latest acceptance audit
+## Resale catalogue verification
+
+Local catalogue verification passed 72 PostgreSQL backend tests with 93% statement coverage (459/495), ten Chromium journeys, Ruff, dependency checks, ESLint, TypeScript and the Next.js production build. All 128 served images matched the project files. Chromium opened all 64 detail pages at 375 px and verified the gallery, category, city and price filters at 375, 768 and 1320 px. Repeating the seed preserved all user, listing and image rows. The upgrade preserved the original 24 files and the checksum of account records, original listing IDs and states, offers, messages, conversations, favourites and reports.
+
+## Earlier acceptance audit
 
 The [GitHub Actions run](https://github.com/SunilPaik1432/ReMarket/actions/runs/52649026058) for application commit 813962c passed 71 backend tests in 7.05 seconds with 97% statement coverage (423/436, excluding migrations and tests) and 10 Chromium journeys in 17.1 seconds. It also passed fresh Compose startup, Ruff, dependency checks, ESLint, TypeScript and the Next.js production build. See [the detailed matrix](ACCEPTANCE_AUDIT.md) for live HTTP, WebSocket, SQL, UI and persistence results. Prior counts below describe earlier builds.
 
