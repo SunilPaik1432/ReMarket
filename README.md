@@ -121,7 +121,7 @@ npx playwright install chromium --only-shell
 npm test
 ```
 
-Local catalogue verification passed 72 PostgreSQL backend tests with 93% statement coverage (459/495), ten Chromium journeys, Ruff, dependency checks, ESLint, TypeScript and the Next.js production build. All 128 served images matched the project files. Chromium opened all 64 detail pages at 375 px and verified the gallery, category, city and price filters at 375, 768 and 1320 px. Repeating the seed preserved all user, listing and image rows.
+Local verification after the marketplace upgrade passed **79 PostgreSQL backend tests** (93% total statement coverage; 95–100% across core API routers), **13 Chromium Playwright journeys** (10 original + 3 upgrade suites), Ruff lint & format checks, `pip check`, ESLint, TypeScript (`tsc --noEmit`), and the Next.js production build. All 128 synthetic demo images and 64 demo listings were preserved and enriched with Indian states, localities, subcategories, usage age, defects, and structured specifications.
 
 ## Credits
 

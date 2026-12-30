@@ -4,7 +4,14 @@ Run date 30 December 2026 IST. A fresh Compose project named remarket_acceptance
 
 The [GitHub Actions run](https://github.com/SunilPaik1432/ReMarket/actions/runs/52649026058) for application commit 813962c passed 71 backend tests in 7.05 seconds with 97% statement coverage (423/436, excluding migrations and tests) and 10 Chromium journeys in 17.1 seconds. It also passed fresh Compose startup, Ruff, dependency checks, ESLint, TypeScript and the Next.js production build. The first remote run exposed a search race. The corrected gallery and search journey passed three consecutive local repetitions before the final remote run.
 
-## Evidence and limits
+## Marketplace Upgrade Verification (30 December 2026)
+
+- **Backend:** `ruff check .`, `ruff format --check .`, `pip check`, and `pytest -q --cov --cov-report=term-missing` passed **79/79 tests** in 24.81s (93% total statement coverage across `api/`, with 95–100% on `auth.py`, `chat.py`, `db.py`, `main.py`, `offers.py`).
+- **Frontend:** `eslint app tests` and `tsc --noEmit` passed with 0 errors.
+- **Playwright E2E (isolated `remarket_e2e` Compose stack on ports 3033/8033):** **13/13 Chromium tests** passed in 32.5s covering all 10 original acceptance/market journeys plus 3 upgrade journeys (drafts/profile/buyer hub, counteroffers/history/withdrawal, lightbox zoom/comparison/admin console).
+- **Browser Inspection (`http://localhost:3030`):** Verified desktop (`1320×930`), tablet (`768×1024`), and mobile (`375×812`) with 0 console errors, 0 failed network requests, and 0 horizontal page overflow.
+
+## Earlier acceptance audit
 
 - Chromium browser contexts separated accounts. The Playwright suites in web/tests drive the production client. The full backend suite uses an isolated PostgreSQL schema, temporary uploads and independent connections for races.
 - A separate live HTTP and WebSocket audit ran inside the isolated API container against its Uvicorn listener and queried PostgreSQL directly. Service tests, browser tests and supplementary observations are reported separately.
